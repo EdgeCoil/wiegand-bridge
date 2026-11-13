@@ -25,7 +25,7 @@ sys.argv.append("--tight")
 import finish_net as F  # noqa: E402
 
 mm, ToMM = pcbnew.FromMM, pcbnew.ToMM
-EP = {("U1", "GND")}          # the MINI-1's nine centre pads share the number "GND"
+EP = {("U1", str(n)) for n in range(29, 38)}   # rev 3: the C6-WROOM-1's nine centre pads (29-37)
 VR = 0.3            # via radius
 MASK = 0.05         # mask expansion
 

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 edgecoil
 # SPDX-License-Identifier: MIT
-# Wiegand bridge LITE -- the small board (hardware/lite/, docs/lite.md, rev 1).
+# Wiegand bridge LITE -- the small board (hardware/lite/, docs/lite.md, rev 3).
 # Derived from wiegand-bridge.yaml (rev 10/11) with everything the lite board dropped removed.
 #
 # UNTESTED ON HARDWARE (2026-10-21): compiles clean against ESPHome 2026.8; no board exists yet.
@@ -13,10 +13,10 @@
 # touch the events this file sends), device_id check in the HA automation (docs/design.md, Security), and
 # the emulation package below REMOVED -- its actions are HA -> device and nothing in HA gates them.
 #
-# Pin map (ESP32-S3-MINI-1):
-#   IO4  D0 in (buffered)   IO6  D0 drive (open drain)   IO8  LED drive    IO10 LED in (buffered)
-#   IO5  D1 in (buffered)   IO7  D1 drive (open drain)   IO9  BEEP drive   IO11 BEEP in (buffered)
-#   IO38 RS-485 DE   IO43/44 RS-485 TX/RX   IO21 red FAULT   IO47 green OK   IO0 BOOT   IO19/20 USB
+# Pin map (ESP32-C6-WROOM-1 since board rev 3; the S3 modules are Standard-only PCBA at JLCPCB):
+#   IO4  D0 in (buffered)   IO6  D0 drive (open drain)   IO0  LED drive    IO10 LED in (buffered)
+#   IO5  D1 in (buffered)   IO7  D1 drive (open drain)   IO1  BEEP drive   IO11 BEEP in (buffered)
+#   IO20 RS-485 DE   IO19/18 RS-485 TX/RX (UART1)   IO8 red FAULT   IO2 green OK   IO9 BOOT   IO12/13 USB
 # Every reader line is bidirectional: in reader mode the board reads D0/D1 and drives LED/BEEP; in
 # emulation mode (toward an access controller) it pulses D0/D1 and reads LED/BEEP. The drive FET
 # pulls the wire low when its output is ON. The board hears its own D0/D1 pulses on IO4/IO5.
@@ -30,15 +30,11 @@ esphome:
   friendly_name: ${friendly_name}
 
 esp32:
-  board: esp32-s3-devkitc-1
-  variant: esp32s3
-  flash_size: 4MB                # ESP32-S3-MINI-1-N4R2 (the variant JLCPCB stocks)
+  board: esp32-c6-devkitc-1
+  variant: esp32c6
+  flash_size: 8MB                # ESP32-C6-WROOM-1-N8 (board rev 3)
   framework:
     type: esp-idf
-
-psram:
-  mode: quad                     # N4R2: 2 MB quad PSRAM (IO26 is reserved for it, nothing is on it)
-  speed: 80MHz
 
 wifi:
   ssid: !secret wifi_ssid
@@ -92,21 +88,23 @@ ota:
 
 logger:
   level: INFO
-  hardware_uart: USB_SERIAL_JTAG   # UART0 (IO43/44) is the RS-485 port
+  hardware_uart: USB_SERIAL_JTAG   # the console is the USB port; UART0 (IO16/17) is unwired
   # NEVER raise to DEBUG in service: debug logs the Wiegand frames, i.e. the codes.
 
-# RS-485 / OSDP port on UART0 (SP3485, DE on IO38, held in receive by R65). No OSDP component
+# RS-485 / OSDP port (THVD1420) on IO18-20 (ESPHome picks UART1; DE on IO20, held in receive by R65). No OSDP component
 # exists in ESPHome yet; the UART is declared so the pins are claimed and the port can be bench-tested.
 uart:
   - id: rs485
-    tx_pin: GPIO43
-    rx_pin: GPIO44
+    tx_pin: GPIO19
+    rx_pin: GPIO18
     baud_rate: 9600
 
 wiegand:
   - id: reader
-    d0: GPIO4                    # via U4 74LVC2G17
-    d1: GPIO5
+    # IO4/IO5 are MTMS/MTDI: strapping only for SDIO-slave timing, which this board never uses; the
+    # buffer drives them, so their level at reset is defined either way.
+    d0: {number: GPIO4, ignore_strapping_warning: true}   # via U4 74LVC2G17
+    d1: {number: GPIO5, ignore_strapping_warning: true}
     on_key:                      # keys reach pin_input through its source_id, AFTER this trigger runs
       then:
         # The leaflet reader's bell key IS '#' (11). '#' with no digits typed rings the doorbell;
@@ -165,10 +163,10 @@ key_collector:
 output:
   - platform: gpio
     id: reader_led
-    pin: GPIO8                   # Q1 -> terminal LED: on = wire pulled low (the leaflet reader shows green)
+    pin: GPIO0                   # Q1 -> terminal LED: on = wire pulled low (the leaflet reader shows green)
   - platform: gpio
     id: reader_beep
-    pin: GPIO9                   # Q2 -> terminal BEEP
+    pin: GPIO1                   # Q2 -> terminal BEEP
   - platform: gpio
     id: d0_tx
     pin: GPIO6                   # Q3 -> terminal D0 (emulation)
@@ -177,12 +175,12 @@ output:
     pin: GPIO7                   # Q4 -> terminal D1 (emulation)
   - platform: gpio
     id: rs485_de
-    pin: GPIO38                  # SP3485 DE//RE: claimed and driven low (receive). R65 holds it low
+    pin: GPIO20                  # THVD1420 DE//RE: claimed and driven low (receive). R65 holds it low
                                  # through reset; nothing transmits until an OSDP component exists.
   - platform: gpio
     id: status_ok_led
     pin:
-      number: GPIO47
+      number: GPIO2
       inverted: true             # D23 green "OK" sinks into the pin
 
 # Status pair: red FAULT = ESPHome's status LED (slow blink warning, fast blink error); green OK =
@@ -202,7 +200,8 @@ light:
   - platform: status_led
     name: "${friendly_name} status"
     pin:
-      number: GPIO21
+      number: GPIO8
+      ignore_strapping_warning: true   # IO8 must read 1 for download boot: R90 holds it up, the LED sinks into it
       inverted: true             # D8 red FAULT sinks into the pin
 
 binary_sensor:

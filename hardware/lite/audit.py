@@ -186,7 +186,7 @@ print("\n== 4. (no screen on the lite board)")
 print("\n== 5. copper within 3 mm of the ESP32 antenna's board edge")
 u1 = board.FindFootprintByReference("U1")
 ux = ToMM(u1.GetPosition().x)
-ant = (ux - 7.75 - 3.0, 100.0, ux + 7.75 + 3.0, 103.0)   # MINI-1 is 15.5 wide
+ant = (ux - 9.0 - 3.0, 100.0, ux + 9.0 + 3.0, 103.0)   # rev 3: the C6-WROOM-1 is 18.0 wide
 hits = set()
 zone = pcbnew.BOX2I(pcbnew.VECTOR2I(pcbnew.FromMM(ant[0]), pcbnew.FromMM(ant[1])),
                     pcbnew.VECTOR2L(pcbnew.FromMM(ant[2] - ant[0]), pcbnew.FromMM(ant[3] - ant[1])))

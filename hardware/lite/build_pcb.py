@@ -299,7 +299,7 @@ def antenna_keepout(board):
     u1 = board.FindFootprintByReference("U1")
     ux = pcbnew.ToMM(u1.GetPosition().x)
     x0, y0, w, h = BOARD
-    x1, x2 = ux - 7.7 - 1.0, ux + 7.7 + 1.0
+    x1, x2 = ux - 9.0 - 1.0, ux + 9.0 + 1.0     # rev 3: the C6-WROOM-1 body is 18.0 mm wide
     z = pcbnew.ZONE(board)
     z.SetIsRuleArea(True)
     z.SetDoNotAllowCopperPour(True)

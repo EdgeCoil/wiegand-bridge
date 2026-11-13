@@ -70,7 +70,7 @@ WB = "wb"  # ../lib/wb.pretty (symlinked as lib/), from easyeda2kicad
 
 # Footprints: (library, name)
 FP = {
-    "esp32mini": (WB, "BULETM-SMD_ESP32-S3-MINI-1-N8"),   # EasyEDA names the N8 footprint; every MINI-1 variant shares the land pattern
+    "esp32c6": (WB, "WIRELM-SMD_ESP32-C6-WROOM-1"),   # rev 3: EasyEDA C5366877, its 12 0.3 mm thermal-via pads stripped (route.py lays the vias)
     "tsot26": (WB, "TSOT-26_L2.9-W1.6-P0.95-LS2.8-BL"),
     "sot6bl": (WB, "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL"),
     "sot6br": (WB, "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR"),        # TPS3808 (EasyEDA C189211)
@@ -102,10 +102,10 @@ FP = {
 # Passive part numbers (all JLCPCB Basic)
 R = {"100": "C22775", "1k": "C21190", "5.1k": "C23186", "10k": "C25804", "100k": "C25803",
      "20k": "C4184", "120": "C22787", "470": "C23179", "10": "C22859", "4.7k": "C23162", "1.5k": "C22843",
-     "22k": "C31850"}
+     "22k": "C31850", "47k": "C25819", "15k": "C22809"}
 C = {"100p": ("c0603", "C14858"), "100n": ("c0603", "C14663"), "1u": ("c0603", "C15849"), "10n": ("c0603", "C57112"),
      "10u25": ("c0805", "C15850"), "22u25": ("c0805", "C45783"), "22u6": ("c0603", "C59461"),
-     "10u50_1206": ("c1206", "C13585")}
+     "10u50_1206": ("c1206", "C13585"), "470p": ("c0603", "C1620")}
 
 PARTS = []  # (ref, footprint key, value, lcsc or None (= hand-fitted / not placed), {pad: net})
 
@@ -134,12 +134,22 @@ part("D1", "sma56", "SS56", "C18199169", {"1": "+VIN", "2": "+VIN_F"})   # serie
 part("D2", "sma_tvs_bi", "SMAJ18CA", "C19077539", {"1": "+VIN_F", "2": "GND"})   # rev 2: bidirectional, ahead of D1; 18 V standoff > 16 V max in; Preferred
 cap("C1", "10u50_1206", "+VIN")   # rev 2: 1206 50 V, ~9 uF at 16 V
 
-# --- Block 2: buck to 3.3 V (AP63203, datasheet figure 21) ---------------------------------------
-part("U2", "tsot26", "AP63203", "C780769",
-     {"1": "+3V3", "2": "+VIN", "3": "+VIN", "4": "GND", "5": "U2_SW", "6": "U2_BST"})   # FB = VOUT, EN = VIN
+# --- Block 2: buck to 3.3 V (AP63200, datasheet DS41326 figure 20 / table 1) ----------------------
+# rev 3: the AP63203 (fixed 3.3 V, C780769) sold out at JLCPCB on 2026-11-13. The AP63200 (C2071868) is
+# the same die, pinout and land with an adjustable output and 500 kHz in place of 1.1 MHz. Divider from
+# Basic values: 0.8 V x (1 + 47k/15k) = 3.307 V; worst case on VFB 792-808 mV and 1 % resistors
+# 3.22-3.39 V (the C6 module: 3.0-3.6 V). C47 is table 1's feed-forward C4 (100 pF with 196k), scaled
+# to keep its zero: 470 pF x 47k ~ 100 pF x 196k (7.2 vs 8.1 kHz).
+part("U2", "tsot26", "AP63200", "C2071868",
+     {"1": "U2_FB", "2": "+VIN", "3": "+VIN", "4": "GND", "5": "U2_SW", "6": "U2_BST"})   # EN = VIN
+res("R91", "47k", "+3V3", "U2_FB")
+res("R92", "15k", "U2_FB", "GND")
+part("C47", "c0603", "470p", "C1620", {"1": "+3V3", "2": "U2_FB"})
 cap("C2", "10u50_1206", "+VIN")
 cap("C3", "100n", "U2_BST", "U2_SW")
-part("L1", "ind5040", "4.7uH", "C305174", {"1": "U2_SW", "2": "+3V3"})   # rev 10's L3
+# rev 3: 6.8 uH per table 1 at 500 kHz (ripple 0.78 A p-p at 16 V in). Same SWPA5040 series as rev 2's
+# C305174; its EasyEDA land (1.4 x 4.2 mm pads at +-1.85) lies inside the land kept here (2.12 x 4.22 at +-2.0).
+part("L1", "ind5040", "6.8uH", "C36411", {"1": "U2_SW", "2": "+3V3"})
 cap("C4", "22u25", "+3V3")
 cap("C5", "22u25", "+3V3")
 res("R3", "470", "+3V3", "D7_A")
@@ -160,20 +170,28 @@ res("R2", "5.1k", "CC2", "GND")
 part("D3", "sma_ss34", "SS34", "C8678", {"1": "+VIN", "2": "VBUS"})   # 4.6 V into the buck (min 3.8); off when 12 V is present
 
 # --- Block 4: MCU, buttons, status LEDs -------------------------------------------------------------
-# ESP32-S3-MINI-1 pad -> GPIO from its symbol: 4 IO0, 8-15 IO4-IO11, 23 IO19, 24 IO20, 25 IO21,
-# 27 IO47, 34 IO38, 39 TXD0 (IO43), 40 RXD0 (IO44), 45 EN. 7 IO3, 41 IO45, 44 IO46 strapping and
-# 26 IO26 (PSRAM on N4R2): no connect. 42, 43, 46-60 and the 13 pads the footprint names "GND"
-# (nine centre + four corners = module pins 61-65) are GND.
-part("U1", "esp32mini", "ESP32-S3-MINI-1-N4R2", "C3013941", {
-    "1": "GND", "2": "GND", "3": "+3V3", "4": "IO0",
-    "8": "WG_D0", "9": "WG_D1",             # IO4 / IO5: buffered D0 / D1 (as rev 10)
-    "10": "D0_TX", "11": "D1_TX",           # IO6 / IO7: D0 / D1 open-drain drive (reader emulation)
-    "12": "LED_TX", "13": "BEEP_TX",        # IO8 / IO9: LED / BEEP open-drain drive (reader mode)
-    "14": "LED_RX", "15": "BEEP_RX",        # IO10 / IO11: buffered LED / BEEP (emulation mode)
-    "23": "USB_DN", "24": "USB_DP", "25": "IO21", "27": "IO47",
-    "34": "RS485_DE", "39": "RS485_DI", "40": "RS485_RO", "45": "EN",
-    "42": "GND", "43": "GND", "GND": "GND",
-    **{str(n): "GND" for n in range(46, 61)}})
+# rev 3: ESP32-C6-WROOM-1-N8 (C5366877). The S3 modules are "Standard Only" at JLCPCB (quote,
+# 2026-11-13); the C6-WROOM-1 places on Economic. Pads from its EasyEDA symbol: 1 GND, 2 3V3, 3 EN,
+# 4-7 IO4-IO7, 8 IO0, 9 IO1, 10 IO8, 11 IO10, 12 IO11, 13 IO12 (USB D-), 14 IO13 (USB D+), 15 IO9,
+# 16-21 IO18-IO23, 22 NC, 23 IO15, 24 RXD0 (IO17), 25 TXD0 (IO16), 26 IO3, 27 IO2, 28-37 GND
+# (28 the corner pad, 29-37 the nine centre pads).
+# Strapping (datasheet section 3.3): IO9 = BOOT (1 = flash boot, internal pull-up; R5 as well); IO8
+# must be 1 for download boot, so R90 holds it up and the FAULT LED sinks into it (off, the LED path
+# adds nothing); IO15 selects JTAG only once an eFuse is burnt; IO4/IO5 (MTMS/MTDI) set the SDIO slave
+# timing only -- the buffers drive them, which is harmless.
+# RS-485 moves to UART1 on IO18-IO20 (the C6 routes any UART to any pin), so the ROM's boot log on
+# UART0 never reaches the bus; R65 still holds DE low while IO20 floats through reset.
+part("U1", "esp32c6", "ESP32-C6-WROOM-1-N8", "C5366877", {
+    "1": "GND", "2": "+3V3", "3": "EN",
+    "4": "WG_D0", "5": "WG_D1",             # IO4 / IO5: buffered D0 / D1
+    "6": "D0_TX", "7": "D1_TX",             # IO6 / IO7: D0 / D1 open-drain drive (reader emulation)
+    "8": "LED_TX", "9": "BEEP_TX",          # IO0 / IO1: LED / BEEP open-drain drive (reader mode)
+    "10": "IO8",                            # FAULT LED sink, pulled up (strapping)
+    "11": "LED_RX", "12": "BEEP_RX",        # IO10 / IO11: buffered LED / BEEP (emulation mode)
+    "13": "USB_DN", "14": "USB_DP", "15": "IO9",
+    "16": "RS485_RO", "17": "RS485_DI", "18": "RS485_DE",   # IO18 / IO19 / IO20 (UART1)
+    "27": "IO2",                            # OK LED sink
+    **{str(n): "GND" for n in range(28, 38)}})
 cap("C11", "22u6", "+3V3")
 cap("C12", "100n", "+3V3")
 res("R4", "10k", "+3V3", "EN")    # the supervisor's open-drain RESET needs it
@@ -185,11 +203,12 @@ cap("C44", "100n", "+3V3")
 res("R86", "1k", "U3_RST", "EN")       # limits U3's discharge of C13 (5 mA abs max on RESET)
 cap("C45", "10n", "RST_MR")            # MR filter
 part("SW2", "tact", "RESET", "C318884", {"1": "RST_MR", "4": "GND"})   # MR has an internal pull-up (>= 70k, 90k typical)
-res("R5", "10k", "+3V3", "IO0")
-part("SW1", "tact", "BOOT", "C318884", {"1": "IO0", "4": "GND"})
-res("R8", "1k", "IO21", "D8_K")
+res("R5", "10k", "+3V3", "IO9")
+part("SW1", "tact", "BOOT", "C318884", {"1": "IO9", "4": "GND"})
+res("R90", "10k", "+3V3", "IO8")   # rev 3: IO8 high for download boot
+res("R8", "1k", "IO8", "D8_K")
 part("D8", "led", "red", "C84256", {"1": "D8_K", "2": "+3V3"})  # FAULT (ESPHome status LED); C84256: 1 = -
-res("R81", "470", "IO47", "D23_K")
+res("R81", "470", "IO2", "D23_K")
 part("D23", "led_r", "green", "C2297", {"1": "+3V3", "2": "D23_K"})  # OK (API connected); C2297: 1 = A
 
 # --- Block 5: reader lines D0, D1, LED, BEEP -- bidirectional cells ---------------------------------
@@ -225,7 +244,7 @@ part("D26", "sot23_bat54", "BAT54", "C22466368", {"1": "+3V3", "3": "+3V3_PU"})
 # whatever is attached; idle-high leaves room for ~31-38 uA leakage per node (audit rounds 3-4).
 res("R95", "4.7k", "+3V3_PU", "GND")
 
-# --- Block 6: RS-485 / OSDP on UART0 (rev 10 block 14, less the bias network) ----------------------
+# --- Block 6: RS-485 / OSDP (rev 10 block 14, less the bias network); UART1 on IO18-20 since rev 3 ---
 # rev 2: THVD1420, full fail-safe receiver, so no bias resistors are needed on this node
 part("U9", "soic8_thvd", "THVD1420", "C3235215",
      {"1": "RS485_RO", "2": "RS485_DE", "3": "RS485_DE", "4": "RS485_DI", "5": "GND",
@@ -233,7 +252,7 @@ part("U9", "soic8_thvd", "THVD1420", "C3235215",
 part("R88", "r0603", "10", "C844519", {"1": "RS485_A", "2": "U9_A"})   # rev 2: surge resistors between the SM712 and the
 part("R89", "r0603", "10", "C844519", {"1": "RS485_B", "2": "U9_B"})   # transceiver; pulse-proof Vishay CRCW...HP (TI's BOM)
 cap("C37", "100n", "+3V3")
-res("R65", "10k", "RS485_DE", "GND")      # receive by default, and through boot (ROM prints on TXD0)
+res("R65", "10k", "RS485_DE", "GND")      # receive by default, and while IO20 floats through reset
 res("R75", "10k", "RS485_RO", "+3V3")     # RO is high-Z while transmitting (/RE tied to DE)
 res("R68", "120", "RS485_A", "JP2_A")     # 120 ohm termination, bridge JP2 at the end of the line
 part("JP2", "sj", "TERM", None, {"1": "JP2_A", "2": "RS485_B"})

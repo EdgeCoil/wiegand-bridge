@@ -15,10 +15,10 @@ above the body (silkscreen text is 1.0 mm high, JLCPCB's minimum).
 Spacing is set from the courtyards KiCad draws (0603: 3.0 x 1.5 mm, 0805: 3.45 x 2.0, SOT-23:
 2.95 x 1.35, SOD-123: 2.85 x 1.65): vertical 0603s on a 3.0 mm pitch, side by side at 2.4 mm.
 """
-BOARD = (100.0, 100.0, 42.0, 47.0)
+BOARD = (100.0, 100.0, 46.0, 51.0)
 DY = 3.0                         # rev 2: the band below the line cells
 HOLES = []
-TERM_Y = 136.2 + 3.0
+TERM_Y = 136.2 + 3.0 + 4.0   # rev 3: +4
 
 P = {}
 
@@ -28,12 +28,13 @@ def at(ref, x, y, rot=0, side="F"):
 
 
 # --- MCU (antenna overhangs y = 100), its decoupling in the column inboard of its left pads ---------
-at("U1", 132.9, 108.4)
+at("U1", 135.8, 109.7)
 at("C11", 124.3, 103.2, 90)
 at("C12", 124.3, 106.2, 90)
 at("R5", 124.3, 109.2, 90)
 at("R4", 124.3, 112.2, 90)
 at("C13", 124.3, 115.2, 90)
+at("R90", 124.3, 118.2, 90)       # rev 3: IO8 pull-up (strapping), the column's new bottom slot
 
 
 # --- buttons and status LEDs (top, between the buck and the module) ---------------------------------
@@ -47,11 +48,11 @@ at("D23", 118.8, 112.1, 180)     # OK
 at("R81", 118.8, 114.4, 90)
 
 # --- USB-C (right edge, below the module) -----------------------------------------------------------
-at("J1", 137.4, 121.0, 90)
-at("C6", 132.4, 118.0, 90)      # the VBUS pad-pair vias (route.py) sit at x 133.9
-at("R1", 132.4, 121.3, 90)
-at("R2", 132.4, 124.3, 90)
-at("D3", 140.3, 134.3 + DY, 90)      # VBUS -> +VIN
+at("J1", 137.4 + 4, 121.0 + 4, 90)
+at("C6", 132.4 + 4, 118.0 + 4, 90)      # the VBUS pad-pair vias (route.py) sit at x 133.9
+at("R1", 132.4 + 4, 121.3 + 4, 90)
+at("R2", 132.4 + 4, 124.3 + 4, 90)
+at("D3", 140.3 + 4, 134.3 + DY + 4, 90)      # VBUS -> +VIN
 
 # --- buck (top left, under the hole's keep-out), then the 12 V input chain down the left edge --------
 at("L1", 104.6, 110.5, 0)
@@ -61,52 +62,56 @@ at("U2", 104.0, 114.9, 0)
 at("C3", 101.6, 114.9, 90)      # BST, beside pin 6
 at("C2", 106.9, 117.45, 90)     # input cap beside pin 3 (rev 2: 1206, down clear of U2 and the RESET legend)
 at("C1", 103.6, 118.6, 0)       # rev 2: 1206, laid across the column to fit between U2 and D1
-at("D2", 107.2, 123.3, 90)      # TVS in its own column: the SMA pads run 3 mm past the courtyard
-at("D1", 103.5, 124.5, 90)
-at("F1", 103.6, 130.2 + DY, 0)
+at("D2", 107.2, 123.3 + 4, 90)      # TVS in its own column: the SMA pads run 3 mm past the courtyard
+at("D1", 103.5, 124.5 + 4, 90)
+at("F1", 103.6, 130.2 + DY + 4, 0)
+# rev 3: the AP63200's feedback divider and feed-forward cap, under C1 near U2's FB (pin 1)
+at("R91", 101.8, 121.6, 90)
+at("R92", 104.2, 121.6, 90)
+at("C47", 106.6, 121.6, 90)
 
 # --- reader lines: one column per terminal pin (D0, D1, LED, BEEP), buffers above -------------------
 at("U4", 114.6, 114.8, 0)       # pads clear of Q3's (the SOT-23 pads run 0.5 mm past its courtyard)       # D0 / D1 buffer
 at("C16", 109.2, 117.3, 90)
 at("U11", 121.0, 115.2, 0)      # left of C13, so the EN cap has room      # LED / BEEP buffer
-at("C41", 125.7, 118.2, 90)
+at("C41", 121.0, 118.2, 0)   # rev 3: moved under U11, clear of the C6 module's USB pads
 for cx, (q, rg, rgd, rs, z, c, rp) in zip((111.6, 117.5, 123.4, 129.3),
                                           (("Q3", "R24", "R25", "R9", "D5", "C14", "R11"),
                                            ("Q4", "R26", "R27", "R10", "D6", "C15", "R12"),
                                            ("Q1", "R6", "R13", "R20", "D24", "C42", "R22"),
                                            ("Q2", "R7", "R14", "R21", "D25", "C43", "R23"))):
-    at(q, cx, 118.1, 0)                  # rows spaced by pad extents (0.25 mm between pads)
-    at(rg, cx - 1.2, 121.1, 90)
-    at(rgd, cx + 1.2, 121.1, 90)
-    at(z, cx, 123.35, 0)
-    at(rs, cx, 124.95, 0)
-    at(c, cx - 1.2, 127.25, 90)
-    at(rp, cx + 1.2, 127.25, 90)
-at("D15", 111.65, 130.3 + DY, 0)     # D0/D1 surge, between pins 3-4 (upright: pads 1-2 stacked at the right)
-at("D16", 118.65, 130.3 + DY, 0)     # LED/BEEP, between pins 5-6
-at("D19", 125.65, 130.3 + DY, 0)     # A/B, between pins 7-8
+    at(q, cx, 118.1 + 4.0, 0)                  # rows spaced by pad extents (0.25 mm between pads)
+    at(rg, cx - 1.2, 121.1 + 4.0, 90)
+    at(rgd, cx + 1.2, 121.1 + 4.0, 90)
+    at(z, cx, 123.35 + 4.0, 0)
+    at(rs, cx, 124.95 + 4.0, 0)
+    at(c, cx - 1.2, 127.25 + 4.0, 90)
+    at(rp, cx + 1.2, 127.25 + 4.0, 90)
+at("D15", 111.65, 130.3 + DY + 4, 0)     # D0/D1 surge, between pins 3-4 (upright: pads 1-2 stacked at the right)
+at("D16", 118.65, 130.3 + DY + 4, 0)     # LED/BEEP, between pins 5-6
+at("D19", 125.65, 130.3 + DY + 4, 0)     # A/B, between pins 7-8
 
 # --- RS-485 (bottom right) --------------------------------------------------------------------------
-at("U9", 134.5, 131.9 + DY, 180)     # A/B pads toward the terminal
-at("R65", 134.0, 127.0, 0)
-at("R75", 137.2, 127.0, 0)
-at("C37", 140.2, 127.0, 0)
-at("D26", 139.0, 129.4, 0)      # rev 2: BAT54 feeding the line pull-ups, where the bias pair was
+at("U9", 134.5 + 4, 131.9 + DY + 4, 180)     # A/B pads toward the terminal
+at("R65", 134.0 + 4, 127.0 + 4, 0)
+at("R75", 137.2 + 4, 127.0 + 4, 0)
+at("C37", 140.2 + 4, 127.0 + 4, 0)
+at("D26", 139.0 + 4, 129.4 + 4, 0)      # rev 2: BAT54 feeding the line pull-ups, where the bias pair was
 # --- rev 2 audit round 1: the new band (y 128.5-131.5) ---------------------------------------------
-at("R95", 136.4, 129.6, 90)     # rev 2 round 2: +3V3_PU bleed, in C46's land (C46 removed)
-at("R87", 140.3, 132.4, 90)     # VBUS bleed, its VBUS pad (1, lower) just above D3's VBUS pad
-at("R88", 133.0, 129.9, 90)     # RS-485 surge resistors, above U9
-at("R89", 134.5, 129.9, 90)
-at("R86", 128.0, 130.0, 90)     # EN series, above U3
-at("C45", 126.4, 130.0, 90)     # MR filter
-at("U3", 130.0, 132.5 + DY, 90)      # rev 2: reset supervisor, between D19 and U9 (the LED labels fill the
-at("C44", 129.8, 129.6 + DY, 0)      # column beside EN); EN and RST_MR are slow signals, routed in from here
-at("R68", 133.6, 137.3 + DY, 0)
-at("JP2", 131.0, 140.0 + DY, 0, "B")   # hand-bridged: on the back, under the terminal
+at("R95", 136.4 + 4, 129.6 + 4, 90)     # rev 2 round 2: +3V3_PU bleed, in C46's land (C46 removed)
+at("R87", 140.3 + 4, 132.4 + 4, 90)     # VBUS bleed, its VBUS pad (1, lower) just above D3's VBUS pad
+at("R88", 133.0 + 4, 129.9 + 4, 90)     # RS-485 surge resistors, above U9
+at("R89", 134.5 + 4, 129.9 + 4, 90)
+at("R86", 128.0 + 4, 130.0 + 4, 90)     # EN series, above U3
+at("C45", 126.4 + 4, 130.0 + 4, 90)     # MR filter
+at("U3", 130.0 + 4, 132.5 + DY + 4, 90)      # rev 2: reset supervisor, between D19 and U9 (the LED labels fill the
+at("C44", 129.8 + 4, 129.6 + DY + 4, 0)      # column beside EN); EN and RST_MR are slow signals, routed in from here
+at("R68", 133.6 + 4, 137.3 + DY + 4, 0)
+at("JP2", 131.0 + 4, 140.0 + DY + 4, 0, "B")   # hand-bridged: on the back, under the terminal
 
 # --- terminal, holes ---------------------------------------------------------------------------------
 at("J3", 115.15, TERM_Y, 0)
 at("H1", 103.5, 103.5)
-at("H2", 138.5, 140.5 + DY)
+at("H2", 138.5 + 4, 140.5 + DY + 4)
 
 PLACE = P

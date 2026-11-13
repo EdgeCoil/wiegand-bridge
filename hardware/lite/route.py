@@ -31,6 +31,9 @@ def via(board, x, y, net, d=0.6, drill=0.3):
     board.Add(v)
 
 
+EP_PADS = {str(n) for n in range(29, 38)}   # rev 3: U1 centre pads (the MINI-1 named all of them "GND")
+
+
 def thermal_vias(board):
     gnd = board.FindNet("GND")
     for fp in board.GetFootprints():
@@ -38,14 +41,14 @@ def thermal_vias(board):
         if ref == "U1":
             # ESP32 EP is 9 pads on a 1.4 mm grid; put vias where four pads meet.
             ps = sorted({(p.GetPosition().x, p.GetPosition().y) for p in fp.Pads()
-                         if p.GetNumber() == "GND" and p.GetSize().x > mm(1.0)})   # MINI-1: nine 1.2 mm centre pads
+                         if p.GetNumber() in EP_PADS})   # rev 3, C6-WROOM-1: nine 0.8 mm centre pads, 1.25 mm grid
             xs = sorted({p[0] for p in ps})
             ys = sorted({p[1] for p in ps})
             for i in range(2):
                 for j in range(2):
                     via(board, (xs[i] + xs[i + 1]) // 2, (ys[j] + ys[j + 1]) // 2, gnd)
             for p in fp.Pads():            # the centre pads (and their vias) join the pours solidly
-                if p.GetNetname() == "GND" and p.GetNumber() == "GND":
+                if p.GetNetname() == "GND" and p.GetNumber() in EP_PADS:
                     p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
         if ref in ():                       # no other exposed pads on the lite board
             ep = [p for p in fp.Pads() if p.GetNumber() in ("11", "9") and p.GetSize().x > mm(1)]
@@ -120,38 +123,8 @@ def buck_ground(board):
 # J1's pad row holds a GND via and a VBUS via, so each line escapes on In2 through a via; Freerouting
 # found that for D+ but left D- open in five of five attempts after rev 2's audit additions. Absolute
 # coordinates: U1, J1, C6, R1 and R2 have not moved since. (net, layer or "via", start, end, width)
-USB_DATA = (
-    ("USB_DN", "F.Cu", (131.559, 116.082), (131.342, 116.299), 0.20),
-    ("USB_DN", "In2.Cu", (131.342, 117.000), (131.342, 116.299), 0.20),
-    ("USB_DN", "In2.Cu", (136.092, 121.750), (131.342, 117.000), 0.20),
-    ("USB_DN", "F.Cu", (132.900, 116.082), (131.559, 116.082), 0.20),
-    ("USB_DN", "F.Cu", (132.900, 115.430), (132.900, 116.082), 0.20),
-    ("USB_DN", "F.Cu", (134.218, 121.649), (134.218, 120.750), 0.20),
-    ("USB_DN", "F.Cu", (135.020, 120.750), (134.218, 120.750), 0.20),
-    ("USB_DN", "F.Cu", (134.220, 121.650), (134.218, 121.649), 0.20),
-    ("USB_DN", "F.Cu", (134.220, 121.650), (134.243, 121.674), 0.15),
-    ("USB_DN", "F.Cu", (134.243, 121.674), (134.243, 121.750), 0.15),
-    ("USB_DN", "F.Cu", (135.020, 121.750), (134.243, 121.750), 0.15),
-    ("USB_DN", "F.Cu", (136.092, 121.750), (135.020, 121.750), 0.20),
-    ("USB_DN", "via", (131.342, 116.299), None, 0.6),
-    ("USB_DN", "via", (136.092, 121.750), None, 0.6),
-    ("USB_DP", "In2.Cu", (134.134, 114.570), (133.089, 115.616), 0.20),
-    ("USB_DP", "In2.Cu", (133.089, 115.616), (133.089, 117.311), 0.20),
-    ("USB_DP", "F.Cu", (133.750, 115.430), (133.750, 114.778), 0.20),
-    ("USB_DP", "In2.Cu", (133.089, 117.311), (133.775, 117.998), 0.20),
-    ("USB_DP", "F.Cu", (133.750, 114.778), (133.926, 114.778), 0.20),
-    ("USB_DP", "F.Cu", (133.926, 114.778), (134.134, 114.570), 0.20),
-    ("USB_DP", "In2.Cu", (133.775, 117.998), (134.149, 117.998), 0.20),
-    ("USB_DP", "F.Cu", (135.020, 120.250), (135.721, 120.250), 0.15),
-    ("USB_DP", "F.Cu", (135.721, 120.250), (135.797, 120.250), 0.20),
-    ("USB_DP", "F.Cu", (135.797, 121.250), (135.797, 120.250), 0.15),
-    ("USB_DP", "F.Cu", (135.020, 121.250), (135.797, 121.250), 0.20),
-    ("USB_DP", "F.Cu", (136.027, 120.020), (136.027, 119.876), 0.20),
-    ("USB_DP", "In2.Cu", (134.149, 117.998), (136.027, 119.876), 0.20),
-    ("USB_DP", "F.Cu", (135.797, 120.250), (136.027, 120.020), 0.20),
-    ("USB_DP", "via", (134.134, 114.570), None, 0.6),
-    ("USB_DP", "via", (136.027, 119.876), None, 0.6),
-)
+USB_DATA = ()   # rev 3: U1 and J1 moved, so rev 2's hand-laid D+/D- (41b4b54) no longer lands. Freerouting
+                # is asked first; if it leaves D- open again, lay it here from the rev 3 route.
 
 
 def preroute_usb_data(board):

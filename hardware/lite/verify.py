@@ -17,7 +17,8 @@ board's checks had accumulated across several ad-hoc scripts):
  9. BOM vs CPL designators; gerber zip contents; gerber, drill and CPL in one frame (both axes).
 10. gndcheck.py: every GND pad on the plane; orphan pour islands reported.
 11. The antenna keep-out rule area exists and the strip under it holds no copper on any layer.
-12. JLCPCB library: every part number found, class (Basic / Preferred / Extended), stock; the
+12. JLCPCB library: every part number found, class (Basic / Preferred / Extended), Economic PCBA
+    eligibility (rev 3), stock for five boards; the
     fee-bearing set must match FEE_BEARING, so the guide's cost table stays true (network).
 
     python3 verify.py            # all
@@ -47,16 +48,15 @@ YAML = os.path.join(HERE, "..", "..", "firmware", "wiegand-bridge-lite.yaml")
 FAB = os.path.join(HERE, "fab")
 # Every module GPIO the netlist wires, and the net it must be on. The YAML must claim each one
 # (the firmware is the only thing that sets a pin's boot-time state), and must name no other.
-EXPECT_GPIO = {4: "WG_D0", 5: "WG_D1", 6: "D0_TX", 7: "D1_TX", 8: "LED_TX", 9: "BEEP_TX", 10: "LED_RX",
-               11: "BEEP_RX", 21: "IO21", 47: "IO47", 38: "RS485_DE", 43: "RS485_DI", 44: "RS485_RO"}
-IMPLICIT_GPIO = {19: "USB_DN", 20: "USB_DP", 0: "IO0"}       # used by the USB-JTAG console and the ROM, not named in YAML
-# Module pads that are meant to be open (every other U1 pad must carry a net): IO1/IO2 (5, 6), IO3 (7),
-# IO12-IO18 (16-22), IO26 (26, PSRAM), IO33-IO37 and IO48 (28-33), IO39-IO42 (35-38), IO45 (41),
-# IO46 (44). Pads 42/43 are GND on the module, so they are wired.
-U1_OPEN = {"5", "6", "7", "16", "17", "18", "19", "20", "21", "22", "26", "28", "29", "30", "31", "32", "33",
-           "35", "36", "37", "38", "41", "44"}
+EXPECT_GPIO = {4: "WG_D0", 5: "WG_D1", 6: "D0_TX", 7: "D1_TX", 0: "LED_TX", 1: "BEEP_TX", 10: "LED_RX",
+               11: "BEEP_RX", 8: "IO8", 2: "IO2", 20: "RS485_DE", 19: "RS485_DI", 18: "RS485_RO"}   # rev 3: C6
+IMPLICIT_GPIO = {12: "USB_DN", 13: "USB_DP", 9: "IO9"}       # used by the USB-JTAG console and the ROM, not named in YAML
+# Module pads that are meant to be open (every other U1 pad must carry a net), rev 3 (ESP32-C6-WROOM-1):
+# IO21-IO23 (19-21), NC (22), IO15 (23, JTAG strap), RXD0/TXD0 (24/25, UART0 is unwired: the console is
+# USB), IO3 (26).
+U1_OPEN = {"19", "20", "21", "22", "23", "24", "25", "26"}
 # JLCPCB part numbers that pay the US$3 loading fee (Extended and not Preferred), as costed in the guide.
-FEE_BEARING = {"C3013941", "C780769", "C10429", "C2765186", "C305174", "C516067", "C441177",
+FEE_BEARING = {"C5366877", "C2071868", "C10429", "C2765186", "C36411", "C516067", "C441177",
                "C3235215", "C189211", "C844519"}   # rev 2: THVD1420, TPS3808G30, pulse-proof 10 ohm
 ACCEPTED_DRC = {"hole_clearance", "courtyards_overlap", "silk_edge_clearance", "silk_over_copper", "silk_overlap"}
 fails = []
@@ -188,7 +188,7 @@ section(6, "firmware GPIOs -> netlist nets -> terminal pins")
 pad2io = symbol_pins(byref["U1"][3])
 io2net = {}
 for pad, net in byref["U1"][4].items():
-    io = pad2io.get(pad, pad).replace("TXD0", "IO43").replace("RXD0", "IO44")
+    io = pad2io.get(pad, pad).replace("TXD0", "IO16").replace("RXD0", "IO17")   # rev 3: C6 UART0
     if io.startswith("IO") or io == "EN":
         io2net[io] = net
 ytext = open(YAML).read()
@@ -380,6 +380,14 @@ if "--offline" not in sys.argv:
         print(f"   {code:12} {','.join(rs):24} {cls:9} stock {stock:<8} {x.get('componentModelEn', '')[:30]}{flag}")
         if stock < 20:
             fail(f"{code} stock {stock}")
+        # rev 3: componentProductType 2 is what JLCPCB's BOM page shows as "Standard Only" (Economic PCBA
+        # refuses the part). Inferred 2026-11-13 from four quoted modules: S3-WROOM-1 and S3-MINI-1 (2,
+        # refused), C3-WROOM-02 and C6-WROOM-1 (0, accepted). The S3-MINI-1 passed this check's stock
+        # and class tests and still blocked the order.
+        if x.get("componentProductType") == 2:
+            fail(f"{code} ({','.join(rs)}) is Standard-only at JLCPCB (componentProductType 2): Economic PCBA refuses it")
+        if stock < 5 * len(rs):
+            fail(f"{code} stock {stock}: under five boards' worth ({5 * len(rs)})")
     print(f"   fee-bearing Extended types: {fee} {sorted(fee_set)}")
     if fee_set != FEE_BEARING:
         fail(f"fee-bearing set changed: now +{sorted(fee_set - FEE_BEARING)} -{sorted(FEE_BEARING - fee_set)}; update the guide's cost table and FEE_BEARING")
