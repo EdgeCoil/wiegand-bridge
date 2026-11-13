@@ -39,6 +39,11 @@ LAYERS = "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Ma
 # footprints (lib/wb) share JLCPCB's zero. KiCad stock ones that are not symmetric are listed here,
 # and every one of them must still be checked in JLCPCB's CPL previewer before paying.
 ROT_FIX = {}
+# rev 3: per LCSC part, for parts whose JLCPCB model is drawn rotated against our land. The AP63200
+# (C2071868): edgecoil_pcb jlc_verify, 2026-11-13, tried at 0/90/180/270 -- only 270 lands every pad on
+# its own (0 and 180 leave pads 1.37 mm off; 90 lands each on the wrong pin). The AP63203 (C780769) on
+# this same EasyEDA TSOT-26 land passed at 0 (2026-11-07), so the correction is the part's, not the land's.
+ROT_FIX_LCSC = {"C2071868": 270}
 # KiCad's stock JST footprint has its origin on pin 1; JLCPCB places the part by its body centre
 # (seen in their preview 2026-10-12: J4's housing sat 3.75 mm off its pins). Use the F.Fab body centre.
 BODY_CENTRE = set()
@@ -97,6 +102,7 @@ def main():
 
     # CPL from the board itself, in the aux-origin frame (Y up)
     key = {ref: fpkey for ref, fpkey, *_ in PARTS}
+    lcsc_of = {ref: lc for ref, _fp, _v, lc, _p in PARTS}
     lc = {ref: lcsc for ref, _, _, lcsc, _ in PARTS}
     ox, oy = x0, y0 + h
     with open(os.path.join(OUT, "wiegand-bridge-lite-cpl.csv"), "w", newline="") as f:
@@ -114,7 +120,7 @@ def main():
                 py = pcbnew.ToMM(min(b.GetTop() for b in bb) + max(b.GetBottom() for b in bb)) / 2
             x = px - ox
             y = oy - py
-            rot = (fp.GetOrientationDegrees() + ROT_FIX.get(key[ref], 0)) % 360
+            rot = (fp.GetOrientationDegrees() + ROT_FIX.get(key[ref], 0) + ROT_FIX_LCSC.get(lcsc_of[ref], 0)) % 360
             wr.writerow([ref, f"{x:.3f}mm", f"{y:.3f}mm", "Top" if fp.GetLayer() == pcbnew.F_Cu else "Bottom",
                          f"{rot:.0f}"])
     # assembly drawing (references on the outline) and 3D views, for fault-finding and review

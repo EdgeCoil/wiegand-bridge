@@ -123,8 +123,38 @@ def buck_ground(board):
 # J1's pad row holds a GND via and a VBUS via, so each line escapes on In2 through a via; Freerouting
 # found that for D+ but left D- open in five of five attempts after rev 2's audit additions. Absolute
 # coordinates: U1, J1, C6, R1 and R2 have not moved since. (net, layer or "via", start, end, width)
-USB_DATA = ()   # rev 3: U1 and J1 moved, so rev 2's hand-laid D+/D- (41b4b54) no longer lands. Freerouting
-                # is asked first; if it leaves D- open again, lay it here from the rev 3 route.
+# rev 3: U1 and J1 moved. Freerouting routed D- but left D+ open (attempt 2, 2026-11-13), so D+ is laid
+# here, locked, through the free channels of the UNROUTED board, and Freerouting routes D- and the rest
+# around it: from J1's B6 pad left on F.Cu between C6 and R1 (clear of the VBUS link, which is on B.Cu at
+# x 137.9), down to In2 at x 134.8, diagonally to below U1, and up beside pad 14 (IO13).
+# (net, layer or "via", start, end, width)
+USB_DATA = (
+    # D-: attempt 2's route (2026-11-13), which Freerouting completed: F.Cu from pad 13 (IO12) diagonally
+    # down to x 134.7, then along y 125.49 to J1, where it joins A7 and B7 on the pad-side loop at x 138.2.
+    ("USB_DN", "F.Cu", (127.050, 116.690), (128.052, 116.690), 0.20),
+    ("USB_DN", "F.Cu", (128.052, 116.690), (134.718, 123.356), 0.20),
+    ("USB_DN", "F.Cu", (134.718, 123.356), (134.718, 125.121), 0.20),
+    ("USB_DN", "F.Cu", (134.718, 125.121), (135.090, 125.492), 0.20),
+    ("USB_DN", "F.Cu", (135.090, 125.492), (138.218, 125.492), 0.20),
+    ("USB_DN", "F.Cu", (138.218, 125.492), (138.218, 124.750), 0.20),
+    ("USB_DN", "F.Cu", (138.218, 124.750), (139.020, 124.750), 0.20),
+    ("USB_DN", "F.Cu", (138.218, 125.492), (138.218, 125.750), 0.15),
+    ("USB_DN", "F.Cu", (138.218, 125.750), (139.020, 125.750), 0.15),
+    # D+: A6 and B6 joined on the shell side as in attempt 2; then from B6 left on F.Cu at y 124.25,
+    # between C6 and D-, to an In2 via right of D-'s vertical run, diagonally under to below U1, and
+    # up beside pad 14 (IO13). Freerouting left D+ open in attempt 2 and shorted nothing else.
+    ("USB_DP", "F.Cu", (139.020, 125.250), (139.797, 125.250), 0.20),
+    ("USB_DP", "F.Cu", (139.797, 125.250), (139.797, 124.250), 0.15),
+    ("USB_DP", "F.Cu", (139.797, 124.250), (139.020, 124.250), 0.15),
+    ("USB_DP", "F.Cu", (139.020, 124.250), (135.600, 124.250), 0.20),
+    ("USB_DP", "via", (135.600, 124.250), None, 0.6),
+    ("USB_DP", "In2.Cu", (135.600, 124.250), (131.250, 119.900), 0.20),
+    ("USB_DP", "In2.Cu", (131.250, 119.900), (127.800, 119.900), 0.20),
+    ("USB_DP", "via", (127.800, 119.900), None, 0.6),
+    ("USB_DP", "F.Cu", (127.800, 119.900), (127.800, 118.700), 0.20),
+    ("USB_DP", "F.Cu", (127.800, 118.700), (127.050, 117.950), 0.20),
+)
+
 
 
 def preroute_usb_data(board):

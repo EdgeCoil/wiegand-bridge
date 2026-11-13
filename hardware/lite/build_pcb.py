@@ -223,11 +223,12 @@ def main():
         elif name in MID:
             ns.SetNetclassPatternAssignment(name, "Mid")
 
-    # outline, rounded corners
+    # outline, rounded corners. rev 3: the top-right corner is 1 mm, not 3: the C6-WROOM-1's corner
+    # GND pad (28) sits 0.7 mm from the right edge and 0.95 mm from the top, inside a 3 mm arc.
     x0, y0, w, h = BOARD
-    r = 3.0
-    pts = [((x0 + r, y0), (x0 + w - r, y0)), ((x0 + w, y0 + r), (x0 + w, y0 + h - r)),
-           ((x0 + w - r, y0 + h), (x0 + r, y0 + h)), ((x0, y0 + h - r), (x0, y0 + r))]
+    rtl, rtr, rbr, rbl = 3.0, 1.0, 3.0, 3.0
+    pts = [((x0 + rtl, y0), (x0 + w - rtr, y0)), ((x0 + w, y0 + rtr), (x0 + w, y0 + h - rbr)),
+           ((x0 + w - rbr, y0 + h), (x0 + rbl, y0 + h)), ((x0, y0 + h - rbl), (x0, y0 + rtl))]
     for (a, b) in pts:
         s = pcbnew.PCB_SHAPE(board)
         s.SetShape(pcbnew.SHAPE_T_SEGMENT)
@@ -236,8 +237,8 @@ def main():
         s.SetLayer(pcbnew.Edge_Cuts)
         s.SetWidth(mm(0.1))
         board.Add(s)
-    for cx, cy, sx, sy in ((x0 + r, y0 + r, -1, -1), (x0 + w - r, y0 + r, 1, -1),
-                           (x0 + w - r, y0 + h - r, 1, 1), (x0 + r, y0 + h - r, -1, 1)):
+    for r, cx, cy, sx, sy in ((rtl, x0 + rtl, y0 + rtl, -1, -1), (rtr, x0 + w - rtr, y0 + rtr, 1, -1),
+                              (rbr, x0 + w - rbr, y0 + h - rbr, 1, 1), (rbl, x0 + rbl, y0 + h - rbl, -1, 1)):
         a = pcbnew.PCB_SHAPE(board)
         a.SetShape(pcbnew.SHAPE_T_ARC)
         a.SetCenter(pcbnew.VECTOR2I(mm(cx), mm(cy)))
