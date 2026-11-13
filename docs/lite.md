@@ -43,6 +43,14 @@ credentials to Home Assistant as events and has no output toward a lock.
 | Board 46 × 51 mm (+4 mm each way) | The module is 2.6 mm wider and 5 mm taller than the MINI-1; the USB-C moved down to clear its body, and everything below the line-cell buffers moved down with it |
 | `verify.py` section 12 fails on any part JLCPCB lists with `componentProductType` 2, and on stock under five boards' worth | The S3-MINI-1 passed every stock and class check and still blocked the order. JLCPCB doesn't document the field: it is 2 on both refused S3 modules and 0 on the two accepted modules (C3-WROOM-02, C6-WROOM-1), as of 2026-11-13 |
 
+**Pre-layout simulation of the AP63200 stage** (`hardware/lite/sim/buck_pre.py`; the averaged AP63203 model
+of the toolkit with FB on the divider, so the loop is ASSUMED and there is no 500 kHz ripple or PFM): 48 corners
+(input 4.4 / 8 / 12 / 16 V, VFB 792 / 800 / 808 mV with the divider at its 1 % extremes, input and output
+capacitance at their tolerance extremes), a 300 mA Wi-Fi burst on a 60 mA base and a 25 mA RS-485 load.
+Set-point 3.224-3.391 V; worst dip 3.074 V (low corner, burst; limit 3.0 V, +74 mV); worst peak 3.545 V
+(high corner, burst release; limit 3.6 V, +55 mV). It passes, with thin margins on an assumed loop: the
+routed-copper simulation and the bench are where they get settled.
+
 **How the C6 was chosen.** The ESP32 modules JLCPCB stocks split on that field: `2` (Standard only) for
 every S3-WROOM-1/-1U, S3-MINI-1, WROOM-32E, WROVER-E, C3-MINI-1 and C6-MINI-1; `0` for the C3-WROOM-02,
 C6-WROOM-1, C61-MINI-1 and C5-WROOM-1. The C3-WROOM-02 (the cec-bridge's module) has 15 GPIOs, which this
