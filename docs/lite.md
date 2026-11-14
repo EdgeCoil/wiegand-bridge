@@ -66,6 +66,8 @@ properly rather than patched:
 
 ### Revision 3, audit round 2 (2026-11-14)
 
+(Round 3's one should-fix, a via in C41's pad, is under *Results, revision 3 (re-routed after audit round 3)*.)
+
 0 blockers, 1 should-fix, 6 suggestions; all fixed, and the board re-routed again.
 
 | Finding | Change |
@@ -313,18 +315,22 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
   round 1), and footprint silk is trimmed 0.2 mm off pads.
 - A rule area keeps top-layer tracks out from under J1's shell (stitching vias stay allowed).
 
-## Results, revision 3 (re-routed after audit round 2, 2026-11-14)
+## Results, revision 3 (re-routed after audit round 3, 2026-11-14)
 
-- Attempt 1 of the last batch, frozen; both of that batch's first two attempts were clean (the other
-  had J1.14 ↔ RS485_DE under 0.4 mm on B.Cu). 734 tracks and vias; no hand edit to `routing.json`.
+- Round 3 (0 blockers, 1 should-fix, 2 suggestions) found a +3V3 via in C41's paste pad: `rail_3v3()`'s
+  drop to In2 beside R4 had become the middle of C41's pad when round 2 moved C41. `via_fix.py` checked
+  GND vias only, and DRC allows a same-net via in a pad. The drop now sits on the spine between R5 and
+  C41; `via_fix.py` reports vias of every net, and `verify.py` runs it (section 10a). Moving the via in
+  `routing.json` alone shorted two In2 tracks laid round the old spot, so the board was re-routed: attempt 1
+  of the batch (both of the first two were clean; the other had RS485_RO under 0.4 mm from J1's shell legs).
+- One hand edit to `routing.json`: `freeze.py`'s short-segment tidy tilted an IO9 In2 run 5 µm, to
+  0.148 mm from an RS485_DE via; its end was put back level (0.152 mm). `verify.py`'s DRC catches this.
 - `verify.py`: ALL CHECKS PASSED (online). `jlc_check.py`: JLC PLACEMENT OK. DRC: 4 hole_clearance (J1's
-  pegs) and 15 courtyard overlaps (C16/U4, C16/SW2 courtyards only, C41/U11, C41/C13, C41/R4 are new;
-  padgap 0 under 0.25 mm, no body clash).
-- Bypass track lengths: U1.2–C11 3.2 mm, U2.3–C2 3.6, U9.8–C37 1.6, U11.5–C41 3.0, U4.5–C16 4.5,
-  U3.6–C44 1.8.
-- +3V3 L1 → U1 pin 2 ~37.7 mΩ (shortest path, T-junctions resolved), so the buck sim's 38 mΩ figures hold.
-- Screw keep-out, silk text and hand-soldered-pin checks: 0 problems; 65/65 GND pads on the plane.
-- The rebuild from `routing.json` on a second machine is identical (`edgecoil_pcb.canon`, 2603 lines,
+  pegs) and 15 courtyard overlaps (U4/C16, U11/C41, C41/C13, C41/R4 since round 2; padgap 0 under 0.25 mm).
+- Bypass track lengths (`audit.py` section 8): U1.2–C11 3.3 mm, U2.3–C2 3.6, U9.8–C37 1.6, U11.5–C41 3.0,
+  U4.5–C16 4.5, U3.6–C44 1.8. 0 vias of any net in pad openings.
+- The +3V3 trunk (L1 → U1 pin 2, ~37 mΩ) is pre-laid and unchanged, so the buck sim's 38 mΩ figures hold.
+- The rebuild from `routing.json` on a second machine is identical (`edgecoil_pcb.canon`, 2600 lines,
   17 zone fills).
 
 ## Results, revision 3 (re-routed after audit round 1, 2026-11-14)
