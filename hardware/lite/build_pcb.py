@@ -128,13 +128,15 @@ def labels(board):
     text(board, "TERM", pcbnew.ToMM(f.x), pcbnew.ToMM(f.y) - 2.6, 1.0, 0, pcbnew.B_SilkS)
     f = board.FindFootprintByReference("J1").GetPosition()
     text(board, "USB", pcbnew.ToMM(f.x) - 0.5, pcbnew.ToMM(f.y), 1.0, 90, pcbnew.B_SilkS)
-    # rev 3 audit round 1: the mark and title block 3.2 mm left of rev 2's x 120 (to 116.8), clear of the locked
-    # USB D+ via at (127.8, 119.9) now that back silk is via-free (G8)
-    AX = 116.8
-    lh = logo(board, AX, 111.5, 18.0)
-    text(board, "WIEGAND BRIDGE LITE", AX, 111.5 + lh / 2 + 2.0, 1.2, 0, pcbnew.B_SilkS)
-    text(board, "rev 3  2026-11", AX, 111.5 + lh / 2 + 4.3, 1.0, 0, pcbnew.B_SilkS)
-    text(board, "wiegand.edgecoil.dev", AX, 111.5 + lh / 2 + 6.6, 1.2, 0, pcbnew.B_SilkS)
+    # rev 3 audit round 1 (G8): back silk is via-free, so the art moved off the board's main routing
+    # channel. Rev 2's 18 mm mark and three-line title sat behind the buttons, buffers and line cells,
+    # and with no vias allowed there four of four reroutes left 1-3 connections open. Now the mark is
+    # 9 mm behind the module (only its pad escapes route there, at its edges) and the title is two
+    # lines in the strip behind the terminal block, below the pins, where nothing needs a via.
+    logo(board, 136.0, 113.0, 9.0)
+    ty = pad_xy(board, "J3", "1")[1]
+    text(board, "WIEGAND BRIDGE LITE  rev 3", 117.5, ty + 3.1, 1.0, 0, pcbnew.B_SilkS)
+    text(board, "2026-11  wiegand.edgecoil.dev", 117.5, ty + 5.2, 1.0, 0, pcbnew.B_SilkS)
     for num, name in enumerate(TERMINAL, 1):      # the legend again on the back, under each pin
         px, py = pad_xy(board, "J3", str(num))
         text(board, name, px + DX.get(name, 0), py - 2.3, 1.0, 0, pcbnew.B_SilkS)
