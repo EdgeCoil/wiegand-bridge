@@ -299,7 +299,7 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
   short of their pad ends (SMA, SOT-23 and TSOT pads run up to 0.9 mm past them), so three routing
   attempts failed on pads that overlapped while the courtyard check passed. `padgap.py` measures
   pad-to-pad gaps on the unrouted board (≥ 0.25 mm between different nets) and is part of the
-  pre-route checks. The `courtyards_overlap` DRC warnings between neighbouring passives (12 in rev 2)
+  pre-route checks. The `courtyards_overlap` DRC warnings between neighbouring parts (12 in rev 2; count rev 3's from DRC)
   remain and are accepted; `verify.py` checks each such pair's pads are ≥ 0.25 mm apart.
 - `route.py` lays some copper itself before Freerouting:
   - the USB-C's VBUS pad pair;

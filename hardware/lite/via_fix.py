@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: 2026 edgecoil
 # SPDX-License-Identifier: MIT
-"""Move GND vias that sit inside a pad's solder-mask opening (DFM review 2026-10-11).
+"""Find vias of ANY net inside a pad's solder-mask opening, and move the GND ones (DFM review 2026-10-11).
+
+Rev 3 audit round 3 (S1): this used to look at GND vias only, so a +3V3 via in the middle of C41's
+paste pad passed it ("0 vias inside pad openings") and DRC (same net). The report now covers every
+net; --apply still moves only GND vias (fan-out and stitching), and any other offender fails the run,
+since it was laid by route.py or Freerouting and belongs in the generator or routing.json.
 
 route.fanout_gnd placed vias 0.9 mm from a pad's CENTRE, which on big pads (SMA diodes, 1206 caps,
 U2 pin 7, USB-C GND) is still inside the pad: solder wicks down the open hole. The module's thermal
@@ -47,14 +52,14 @@ def offenders(board):
             if p.IsOnLayer(pcbnew.F_Cu) or p.IsOnLayer(pcbnew.B_Cu)]
     out = []
     for v in board.GetTracks():
-        if v.GetClass() != "PCB_VIA" or v.GetNetname() != "GND":
+        if v.GetClass() != "PCB_VIA":
             continue
         x, y = ToMM(v.GetPosition().x), ToMM(v.GetPosition().y)
         for ref, p in pads:
             if (ref, p.GetNumber()) in EP or p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
                 continue
-            if p.GetDrillSize().x > 0 and p.GetNetname() == "GND" and dist_box(x, y, box(p)) == 0:
-                continue                      # a via inside a GND through-hole pad is harmless
+            if p.GetDrillSize().x > 0 and p.GetNetname() == v.GetNetname() and dist_box(x, y, box(p)) == 0:
+                continue                      # a via inside a through-hole pad of its own net is harmless
             if dist_box(x, y, box(p)) < VR + MASK:
                 out.append((v, ref, p))
                 break
@@ -71,6 +76,10 @@ def main(apply):
         sys.exit(1 if bad else 0)
     if not bad:
         return
+    other = [(v, ref, p) for v, ref, p in bad if v.GetNetname() != "GND"]
+    if other:
+        sys.exit(f"{len(other)} non-GND vias inside pad openings: fix them in route.py / routing.json")
+    bad = [b for b in bad if b[0].GetNetname() == "GND"]
     targets = [(ref, p.GetNumber(), (ToMM(v.GetPosition().x), ToMM(v.GetPosition().y))) for v, ref, p in bad]
     # remove the vias and any GND stub ending on them, then reload (SWIG lists go stale after Remove)
     vpos = {(round(x, 3), round(y, 3)) for _, _, (x, y) in targets}

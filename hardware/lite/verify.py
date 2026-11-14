@@ -301,6 +301,15 @@ if not (abs(min(xs)) < 0.01 and abs(max(xs) - W) < 0.01 and abs(min(ys)) < 0.01 
     fail("gerber / drill / CPL frames disagree")
 
 # --- 10. ground plane -----------------------------------------------------------------------------
+# rev 3 audit round 3 (S1): vias of every net clear of pad mask openings (via_fix.py's report mode). The
+# frozen-routing rebuild never runs via_fix.py, and a +3V3 via sat in C41's paste pad with all else passing.
+section("10a", "via_fix.py: no via of any net inside a pad's mask opening")
+r = subprocess.run([sys.executable, os.path.join(HERE, "via_fix.py")], capture_output=True, text=True, cwd=HERE)
+for ln in [x for x in r.stdout.splitlines() if "via" in x][-6:]:
+    print("  ", ln)
+if r.returncode or not re.search(r"^0 vias inside pad openings", r.stdout, re.M):
+    fail("a via sits inside a pad's mask opening")
+
 section(10, "gndcheck.py: GND pads on the plane, orphan pour islands")
 r = subprocess.run([sys.executable, os.path.join(HERE, "gndcheck.py")], capture_output=True, text=True, cwd=HERE)
 for ln in r.stdout.splitlines()[-6:]:

@@ -48,7 +48,7 @@ python3 padgap.py 0.25               # pads of different nets closer than 0.25 m
 ROUTE_WORK=/tmp/wbl python3 route.py 60             # 30 passes was not enough here; exits non-zero if anything is unconnected
 python3 widen.py                     # power tracks to 0.5 mm where DRC allows
 python3 stitch.py && python3 stitch.py --islands
-python3 via_fix.py --apply && python3 via_fix.py   # the second run must report 0 vias inside pad openings
+python3 via_fix.py --apply && python3 via_fix.py   # vias of EVERY net vs pad mask openings (since rev 3 round 3); must report 0. --apply moves GND vias only
 python3 gndcheck.py                  # run from this directory
 python3 dfm_post.py                  # copper round D1/D3
 python3 audit.py
@@ -66,8 +66,8 @@ left unconnected; re-run it from `build_pcb.py` until it exits 0.
 while the EasyEDA footprints' courtyards stop short of their pad ends (the SMA, SOT-23 and TSOT pads
 run up to 0.9 mm past them), so a courtyard check passed three placements whose pads overlapped and
 whose routes failed on exactly those pads. `padgap.py` is the check; the remaining
-`courtyards_overlap` DRC warnings are accepted (pads ≥ 0.25 mm apart): 11 on rev 3, between the cell
-passives, R91/R92/C47 and R65/C6 (count them from DRC, not from here).
+`courtyards_overlap` DRC warnings are accepted (pads ≥ 0.25 mm apart; `verify.py` checks each pair):
+count them from DRC, not from here.
 `route.py` also pre-routes the USB-C's VBUS pad pair, which Freerouting never joins.
 
 ## Ordering at JLCPCB

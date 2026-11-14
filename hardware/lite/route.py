@@ -203,13 +203,14 @@ def rail_3v3(board):
     # The column's +3V3 pads (C11, C12, R5, R4) alternate with other nets, so R5's was boxed in (5 of 6
     # attempts): a spine down the column's left side from that via into C41's +3V3 pad, stubs to C12, R5.
     c12, r5, c41 = _pads(board, "C12")["1"], _pads(board, "R5")["1"], _pads(board, "C41")["1"]
-    track(board, [(tx, ty), (tx, c41[1] - 0.3), c41], "+3V3", 0.3)
+    track(board, [(tx, ty), (tx, 111.9), (tx, c41[1] - 0.3), c41], "+3V3", 0.3)   # split at the In2 drop
     for p in (c12, r5):
         track(board, [p, (tx, p[1])], "+3V3", 0.3)
-    r4 = _pads(board, "R4")["1"]
-    qx, qy = r4[0] - 1.2, r4[1] + 0.075
+    # The tree's drop to In2 sits on the spine between R5.1 and C41.1 (round 3, S1: it was beside R4.1 at
+    # (123.1, 113.1), which round 2 had made the middle of C41's pad: a via in a paste pad). R4.1 is fed
+    # through C41.1 (bypass()).
+    qx, qy = tx, 111.9
     via(board, mm(qx), mm(qy), net)
-    track(board, [r4, (qx, qy)], "+3V3", 0.3)
     track(board, [(qx, qy), (qx, ya - 1.2), (r90[0], ya)], "+3V3", 0.3, pcbnew.In2_Cu)
 
 
