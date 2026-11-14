@@ -185,6 +185,23 @@ def rail_3v3(board):
     track(board, [c44, (c44[0] + (yc - c44[1]), yc), (xb, yc), (u98[0], yc), u98], "+3V3", 0.3)
     via(board, mm(xb), mm(yc), net)
     track(board, [(xb, yband), (xb, yc)], "+3V3", 0.3, pcbnew.In2_Cu)
+    # Then six more attempts left the regulator and the module's column unjoined to this tree, so:
+    # - the module's feed: from fb_sense's via at C4/C5 (the hub; the sense branch leaves the same via,
+    #   so it still reads the output caps, ~1 mV of shared stub), In2 0.6 mm diagonally up and along
+    #   y 104.5 to a via beside C11 at the module's supply pin (~19 mm, ~30 mOhm on 0.5 oz);
+    # - the tree: a via beside R4's +3V3 pad, In2 down to the via under R90.
+    c4, c5, c11 = _pads(board, "C4")["1"], _pads(board, "C5")["1"], _pads(board, "C11")["1"]
+    hx, hy = c4[0] + 1.4, (c4[1] + c5[1]) / 2          # fb_sense's via
+    ty = 104.5
+    tx = c11[0] - 1.25
+    track(board, [(hx, hy), (hx + (hy - ty), ty), (tx, ty)], "+3V3", 0.6, pcbnew.In2_Cu)
+    via(board, mm(tx), mm(ty), net)
+    track(board, [(tx, ty), c11], "+3V3", 0.5)
+    r4 = _pads(board, "R4")["1"]
+    qx, qy = r4[0] - 1.2, r4[1] + 0.075
+    via(board, mm(qx), mm(qy), net)
+    track(board, [r4, (qx, qy)], "+3V3", 0.3)
+    track(board, [(qx, qy), (qx, ya - 1.2), (r90[0], ya)], "+3V3", 0.3, pcbnew.In2_Cu)
 
 
 def fb_sense(board):
@@ -196,7 +213,7 @@ def fb_sense(board):
     mx, my = c4[0], (c4[1] + c5[1]) / 2
     vx = mx + 1.4
     net = board.FindNet("+3V3")
-    track(board, [(mx, my), (vx, my)], "+3V3", 0.25)
+    track(board, [(mx, my), (vx, my)], "+3V3", 0.5)     # 0.5: since the round-2 reroute also the power hub
     via(board, mm(vx), mm(my), net)
     vy = c47[1] + 0.975                     # 0.22 mm below the FB parts' +3V3 pads, 0.25 above C1's
     y1 = vy - (vx - c47[0])                 # 45 degrees down to the via under C47
