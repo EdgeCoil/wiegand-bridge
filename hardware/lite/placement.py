@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: CERN-OHL-S-2.0
 """Placement for build_pcb.py: ref -> (x mm, y mm, rotation deg, side).
 
+Revision 3: board 46 x 53 mm at (100, 100), the ESP32-C6-WROOM-1 top right (18.0 mm wide, antenna
+over the top edge). Rev 3 audit round 1 moved the buck's feedback parts under U2's FB pin (C1 into
+their old row), turned C5 so its +3V3 pad meets C4's at L1, and moved D3 up (R87 beside it) so no
+exposed copper lies within 4 mm of H2's centre. The text below is revision 2's.
+
 Board 42 x 47 mm at (100, 100) -- lite rev 2 (42 x 44 in rev 1; the extra 3 mm is a band at
 y 128.5-131.5 for rev 2's audit additions, everything below it moved down 3 mm) -- lite rev 1 was (the full board is 90 x 95). Top right: the ESP32-S3-MINI-1
 with its antenna over the top edge (its EN / UART / IO38 column faces the right edge, the IO0-IO11
@@ -52,23 +57,24 @@ at("J1", 137.4 + 4, 121.0 + 4, 90)
 at("C6", 136.4, 128.8, 270)      # rev 3: swapped with R2: next to J1's A4B9 VBUS pad (y 127.4)
 at("R1", 136.4, 126.35, 180)      # rev 3: horizontal, so USB D+ passes between C6 and R1 on F.Cu at y 124.25
 at("R2", 136.4, 122.0, 90)       # rev 3: swapped with C6: CC2 next to its pin B5 (y 123.25), above the USB pair
-at("D3", 140.3 + 4, 134.3 + DY + 4 + 2, 90)      # VBUS -> +VIN
+at("D3", 144.3, 141.8, 90)       # VBUS -> +VIN. Round 1 (G7): up 1.5 mm, so its +VIN pad is 4.6 mm from H2's centre
 
 # --- buck (top left, under the hole's keep-out), then the 12 V input chain down the left edge --------
 at("L1", 104.6, 110.5, 0)
-at("C4", 108.8, 108.0, 90)
-at("C5", 108.8, 111.5, 90)
+at("C4", 108.8, 108.0, 90)       # +3V3 pad (1) down ...
+at("C5", 108.8, 111.5, 270)      # ... and up (rev 3 round 1, G3): both +3V3 pads meet at L1's +3V3 pad
 at("U2", 104.0, 114.9, 0)
 at("C3", 101.6, 114.9, 90)      # BST, beside pin 6
 at("C2", 106.9, 117.45, 90)     # input cap beside pin 3 (rev 2: 1206, down clear of U2 and the RESET legend)
-at("C1", 103.6, 118.6, 0)       # rev 2: 1206, laid across the column to fit between U2 and D1
+at("C1", 103.6, 121.6, 0)       # rev 2: 1206; rev 3 round 1: down into the feedback parts' old row
 at("D2", 107.2, 123.3 + 4, 90)      # TVS in its own column: the SMA pads run 3 mm past the courtyard
 at("D1", 103.5, 124.5 + 4, 90)
 at("F1", 103.6, 130.2 + DY + 4 + 2, 0)
-# rev 3: the AP63200's feedback divider and feed-forward cap, under C1 near U2's FB (pin 1)
-at("R91", 101.8, 121.6, 90)
-at("R92", 104.2, 121.6, 90)
-at("C47", 106.6, 121.6, 90)
+# rev 3: the AP63200's feedback divider and feed-forward cap. Round 1 (G2): in a row right under U2's
+# FB (pin 1, x 103.05), every FB pad on top at y ~117.9 (0.4 mm lower than first tried, for U2's pin-1 dot), so the FB node is ~4 mm, not 17 mm
+at("R91", 101.6, 118.7, 90)      # pad 2 (FB) up, +3V3 down
+at("R92", 103.05, 118.7, 270)    # pad 1 (FB) up, under pin 1; GND down
+at("C47", 104.5, 118.7, 90)      # pad 2 (FB) up, +3V3 down
 
 # --- reader lines: one column per terminal pin (D0, D1, LED, BEEP), buffers above -------------------
 at("U4", 114.6, 114.8, 0)       # pads clear of Q3's (the SOT-23 pads run 0.5 mm past its courtyard)       # D0 / D1 buffer
@@ -99,7 +105,7 @@ at("C37", 140.2 + 4, 127.0 + 4, 0)
 at("D26", 139.0 + 4, 129.4 + 4 + 2, 0)      # rev 2: BAT54 feeding the line pull-ups, where the bias pair was
 # --- rev 2 audit round 1: the new band (y 128.5-131.5) ---------------------------------------------
 at("R95", 136.4 + 4, 129.6 + 4 + 2, 90)     # rev 2 round 2: +3V3_PU bleed, in C46's land (C46 removed)
-at("R87", 140.3 + 4, 132.4 + 4 + 2, 90)     # VBUS bleed, its VBUS pad (1, lower) just above D3's VBUS pad
+at("R87", 142.0, 139.7, 90)      # VBUS bleed; round 1: left of D3 (between U9 and D3), its VBUS pad (1, lower) beside D3's
 at("R88", 133.0 + 4, 129.9 + 4 + 2, 90)     # RS-485 surge resistors, above U9
 at("R89", 134.5 + 4, 129.9 + 4 + 2, 90)
 at("R86", 128.0 + 4, 130.0 + 4 + 2, 90)     # EN series, above U3

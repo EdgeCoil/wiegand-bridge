@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from netlist import FP, PARTS, STD  # noqa: E402
 from placement import BOARD, PLACE, HOLES  # noqa: E402
+from vendor.edgecoil_pcb.silk import trim_silk  # noqa: E402  (rev 3 audit round 1, G10)
 
 OUT = os.path.join(HERE, "wiegand-bridge-lite.kicad_pcb")
 mm = pcbnew.FromMM
@@ -127,10 +128,13 @@ def labels(board):
     text(board, "TERM", pcbnew.ToMM(f.x), pcbnew.ToMM(f.y) - 2.6, 1.0, 0, pcbnew.B_SilkS)
     f = board.FindFootprintByReference("J1").GetPosition()
     text(board, "USB", pcbnew.ToMM(f.x) - 0.5, pcbnew.ToMM(f.y), 1.0, 90, pcbnew.B_SilkS)
-    lh = logo(board, 120.0, 111.5, 18.0)
-    text(board, "WIEGAND BRIDGE LITE", 120.0, 111.5 + lh / 2 + 2.0, 1.2, 0, pcbnew.B_SilkS)
-    text(board, "rev 2  2026-10", 120.0, 111.5 + lh / 2 + 4.3, 1.0, 0, pcbnew.B_SilkS)
-    text(board, "wiegand.edgecoil.dev", 120.0, 111.5 + lh / 2 + 6.6, 1.2, 0, pcbnew.B_SilkS)
+    # rev 3 audit round 1: the mark and title block 3.2 mm left of rev 2's x 120 (to 116.8), clear of the locked
+    # USB D+ via at (127.8, 119.9) now that back silk is via-free (G8)
+    AX = 116.8
+    lh = logo(board, AX, 111.5, 18.0)
+    text(board, "WIEGAND BRIDGE LITE", AX, 111.5 + lh / 2 + 2.0, 1.2, 0, pcbnew.B_SilkS)
+    text(board, "rev 3  2026-11", AX, 111.5 + lh / 2 + 4.3, 1.0, 0, pcbnew.B_SilkS)
+    text(board, "wiegand.edgecoil.dev", AX, 111.5 + lh / 2 + 6.6, 1.2, 0, pcbnew.B_SilkS)
     for num, name in enumerate(TERMINAL, 1):      # the legend again on the back, under each pin
         px, py = pad_xy(board, "J3", str(num))
         text(board, name, px + DX.get(name, 0), py - 2.3, 1.0, 0, pcbnew.B_SilkS)
@@ -248,7 +252,25 @@ def main():
         a.SetWidth(mm(0.1))
         board.Add(a)
 
+    # rev 3 audit round 1 (G10): footprint silk cut back 0.2 mm from every pad and 0.25 mm inside the
+    # edge (the EasyEDA outlines ran onto D7/D8/D23/SW2/J1's pads; JLC's DFM flags under 0.18 mm).
+    # Marks are kept whole and nudged, never cut. LOOK at the silk plot after any change here.
+    # Parts with no orientation to mark: J1 (USB-C, symmetric, no pad "1") and the tact switches
+    # (either way round). Their short strokes would be read as marks and get a pin-1 dot, or fail
+    # for want of a spot, so they go to Fab first.
+    for ref in ("J1", "SW1", "SW2"):
+        for g in list(board.FindFootprintByReference(ref).GraphicalItems()):
+            bb = g.GetBoundingBox()
+            if g.GetLayer() == pcbnew.F_SilkS and max(bb.GetWidth(), bb.GetHeight()) < mm(1.5):
+                g.SetLayer(pcbnew.F_Fab)
+    trim_silk(board, BOARD[2], BOARD[3], order_free=True)
+    # D8's pin-1 circle (EasyEDA's, beyond pad 1) sat in the FAULT label once trim_silk nudged it off pad 1: re-centred at x + 2.15 (0.15 clear of the label).
+    for g in board.FindFootprintByReference("D8").GraphicalItems():
+        if g.GetLayer() == pcbnew.F_SilkS and g.GetClass() == "PCB_SHAPE" and g.GetShape() == pcbnew.SHAPE_T_CIRCLE:
+            c = g.GetCenter()
+            g.Move(pcbnew.VECTOR2I(mm(PLACE["D8"][0] + 2.15) - c.x, 0))
     labels(board)
+    back_silk_via_free(board)
     antenna_keepout(board)
     j1_shell_keepout(board)
     pcbnew.SaveBoard(OUT, board)
@@ -256,13 +278,13 @@ def main():
     print("saved", OUT, len(PARTS), "footprints", len(nets), "nets")
 
 
-# The MINI-1's antenna is the top 5.05 mm of the module (datasheet fig. 11-1). With U1 at its place
-# the module's top edge sits 4.5 mm above the board edge, so the last ~0.6 mm of the antenna area
-# plus the gap to the GND pads 46-60 lies OVER the board. Espressif wants no copper there on any
+# rev 3: the C6-WROOM-1 overhangs the top edge with its antenna; the module's top-row GND pads start
+# 0.97 mm below the edge, so the strip between them and the edge lies OVER the board. (Rev 2 had the
+# S3-MINI-1, whose antenna area and pads 46-60 this comment used to describe.) Espressif wants no copper there on any
 # layer: this rule area keeps the pours, tracks and vias out of the strip between the edge and those
 # pads (their tops are at y = 100.97), the module's full width plus 1 mm each side. Found missing
 # in the 2026-10-21 audit -- the plan called for it and the ground pours ran to the edge.
-ANTENNA_KEEPOUT_DEPTH = 0.95     # mm below the top edge; pads 46-60 start at 0.97
+ANTENNA_KEEPOUT_DEPTH = 0.95     # mm below the top edge; the module's top-row pads start at 0.97
 
 
 def write_dru():
@@ -294,6 +316,43 @@ def j1_shell_keepout(board):
     for x, y in ((x1, y1), (x2, y1), (x2, y2), (x1, y2)):
         z.AppendCorner(pcbnew.VECTOR2I(mm(x), mm(y)), -1)
     board.Add(z)
+
+
+def back_silk_via_free(board, margin=0.25):
+    """rev 3 audit round 1 (G8): no via under the back legend, title or mark. A tented via prints a dot
+    in the silk; 31 did on rev 3 as first routed (most were stitch.py's 4 mm GND grid). One via-only
+    rule area per text (its box) and per feature of the mark (its own outline), `margin` mm out, on
+    every copper layer: tracks and pours stay allowed. Freerouting and stitch.py both honour them,
+    and DRC flags any via a hand edit puts there."""
+    for d in list(board.Drawings()):
+        if d.GetLayer() != pcbnew.B_SilkS:
+            continue
+        ps = pcbnew.SHAPE_POLY_SET()
+        if d.GetClass() == "PCB_TEXT":
+            b = d.GetBoundingBox()
+            ps.NewOutline()
+            for x, y in ((b.GetLeft(), b.GetTop()), (b.GetRight(), b.GetTop()),
+                         (b.GetRight(), b.GetBottom()), (b.GetLeft(), b.GetBottom())):
+                ps.Append(x, y)
+        else:
+            d.TransformShapeToPolygon(ps, pcbnew.B_SilkS, 0, mm(0.01), pcbnew.ERROR_OUTSIDE)
+            ps.Simplify()
+        ps.Inflate(mm(margin), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, mm(0.02))
+        ps.Simplify()
+        for k in range(ps.OutlineCount()):
+            z = pcbnew.ZONE(board)
+            z.SetIsRuleArea(True)
+            z.SetDoNotAllowCopperPour(False)
+            z.SetDoNotAllowTracks(False)
+            z.SetDoNotAllowVias(True)
+            z.SetDoNotAllowPads(False)
+            z.SetDoNotAllowFootprints(False)
+            z.SetZoneName("silk_via_free")
+            z.SetLayerSet(pcbnew.LSET.AllCuMask(board.GetCopperLayerCount()))
+            o = ps.Outline(k)
+            for i in range(o.PointCount()):
+                z.AppendCorner(o.CPoint(i), -1)
+            board.Add(z)
 
 
 def antenna_keepout(board):

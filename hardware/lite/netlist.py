@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: 2026 edgecoil
 # SPDX-License-Identifier: CERN-OHL-S-2.0
-"""Wiegand bridge LITE, revision 2 -- the netlist, as data.
+"""Wiegand bridge LITE, revision 3 -- the netlist, as data.
+
+Revision 3 (2026-11-13/14): ESP32-C6-WROOM-1-N8 and AP63200 (adjustable, with a divider) for JLC
+Economic PCBA, RS-485 on UART1 (IO18-20). Rev 3 audit round 1 (2026-11-14): the four FET gate
+pull-downs 4.7k (IO6's reset-time pull-up turned Q3 on), R65 4.7k (IO20's), L1 turned round so its
++3V3 end faces C4/C5. Docs: docs/lite.md, Revision 3. The text below is revision 2's.
 
 Source of truth for build_pcb.py. A stripped-down sibling of ../wiegand-bridge (rev 10/11): the
 smallest board that puts an ESP32 on a Wiegand reader (the author, 2026-10-21). It assumes the reader is
@@ -149,7 +154,9 @@ cap("C2", "10u50_1206", "+VIN")
 cap("C3", "100n", "U2_BST", "U2_SW")
 # rev 3: 6.8 uH per table 1 at 500 kHz (ripple 0.78 A p-p at 16 V in). Same SWPA5040 series as rev 2's
 # C305174; its EasyEDA land (1.4 x 4.2 mm pads at +-1.85) lies inside the land kept here (2.12 x 4.22 at +-2.0).
-part("L1", "ind5040", "6.8uH", "C36411", {"1": "U2_SW", "2": "+3V3"})
+# rev 3 audit round 1 (G3): pad 1 (right) is +3V3, beside C4/C5, and pad 2 (left) the switch node by
+# U2's SW pin; the other way round, C5 reached L1 only through ~19 mm of 0.3 mm track. Non-polar part.
+part("L1", "ind5040", "6.8uH", "C36411", {"1": "+3V3", "2": "U2_SW"})
 cap("C4", "22u25", "+3V3")
 cap("C5", "22u25", "+3V3")
 res("R3", "470", "+3V3", "D7_A")
@@ -180,7 +187,11 @@ part("D3", "sma_ss34", "SS34", "C8678", {"1": "+VIN", "2": "VBUS"})   # 4.6 V in
 # adds nothing); IO15 selects JTAG only once an eFuse is burnt; IO4/IO5 (MTMS/MTDI) set the SDIO slave
 # timing only -- the buffers drive them, which is harmless.
 # RS-485 moves to UART1 on IO18-IO20 (the C6 routes any UART to any pin), so the ROM's boot log on
-# UART0 never reaches the bus; R65 still holds DE low while IO20 floats through reset.
+# UART0 never reaches the bus. IO20 (SDIO_DATA0) has its weak pull-up ON during reset (datasheet table
+# 2-1, "At reset: WPU"; IE only after reset), so R65 is 4.7k: DE = 3.3 x 4.7k/(4.7k + R_PU) is 0.31 V
+# at the typical 45k and stays under the THVD1420's 0.8 V VIL down to R_PU = 15k (audit round 1, G1).
+# IO6 (MTCK) has a pull-up AFTER reset while EFUSE_DIS_PAD_JTAG = 0 (note 5): see the cells' gate
+# pull-downs in block 5.
 part("U1", "esp32c6", "ESP32-C6-WROOM-1-N8", "C5366877", {
     "1": "GND", "2": "+3V3", "3": "EN",
     "4": "WG_D0", "5": "WG_D1",             # IO4 / IO5: buffered D0 / D1
@@ -232,7 +243,12 @@ for raw, node, tx, rs, z, c, rp, q, rg, rgd in CELLS:
     res(rp, "22k", "+3V3_PU", node)
     gate = q + "_G"
     res(rg, "100", tx, gate)
-    res(rgd, "100k", gate, "GND")
+    # rev 3 audit round 1 (S1): 4.7k, was 100k. IO6 (D0_TX) is MTCK, whose ~45k pull-up is on from
+    # reset until ESPHome takes the pin (and for good in download mode or a boot loop): against 100k
+    # that put ~2.3 V on Q3's gate, past the AO3400A's 1.45 V maximum threshold, and held D0 low at
+    # every boot. With 4.7k the gate sees 0.31 V at 45k and 0.63 V at 20k, under its 0.65 V minimum.
+    # All four cells alike (the drive pins can move between revisions); driving costs 0.7 mA.
+    res(rgd, "4.7k", gate, "GND")
     part(q, "sot23_2n7002", "AO3400A", "C20917", {"1": gate, "2": "GND", "3": raw})   # rev 2: on at 3.3 V
 # rev 2: the pull-ups' supply, so a powered reader cannot back-feed a dead +3V3 through them
 part("D26", "sot23_bat54", "BAT54", "C22466368", {"1": "+3V3", "3": "+3V3_PU"})
@@ -252,7 +268,7 @@ part("U9", "soic8_thvd", "THVD1420", "C3235215",
 part("R88", "r0603", "10", "C844519", {"1": "RS485_A", "2": "U9_A"})   # rev 2: surge resistors between the SM712 and the
 part("R89", "r0603", "10", "C844519", {"1": "RS485_B", "2": "U9_B"})   # transceiver; pulse-proof Vishay CRCW...HP (TI's BOM)
 cap("C37", "100n", "+3V3")
-res("R65", "10k", "RS485_DE", "GND")      # receive by default, and while IO20 floats through reset
+res("R65", "4.7k", "RS485_DE", "GND")     # receive by default, and through reset against IO20's pull-up (G1)
 res("R75", "10k", "RS485_RO", "+3V3")     # RO is high-Z while transmitting (/RE tied to DE)
 res("R68", "120", "RS485_A", "JP2_A")     # 120 ohm termination, bridge JP2 at the end of the line
 part("JP2", "sj", "TERM", None, {"1": "JP2_A", "2": "RS485_B"})

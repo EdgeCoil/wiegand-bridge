@@ -5,7 +5,7 @@
 1. Body clashes: every pair of footprints whose body outlines (F.Fab, else courtyard, else silkscreen)
    come within 0.3 mm, so a malformed courtyard (K1's) cannot hide a clash.
 2. Narrowest track on every net that carries real current, against the width it needs.
-3. Parts inside an M3 screw-head keep-out (4.0 mm radius from each hole centre).
+3. Parts (bodies) and top-side pads inside an M3 screw-head keep-out (4.0 mm radius from each hole centre).
 4. (the full board's OLED-cover check; no screen here)
 5. Tracks within 3 mm of the ESP32 antenna's board edge (the copper-free strip under the antenna
    itself is a rule area, checked by verify.py section 11).
@@ -180,6 +180,20 @@ for h in holes:
         d = ((cx - hc[0]) ** 2 + (cy - hc[1]) ** 2) ** 0.5
         if d < 4.0:
             print(f"   {h.GetReference()} @ {hc}: {ref} body {d:.1f} mm from centre")
+    # rev 3 audit round 1 (G7): exposed copper too, not only bodies. An M3 washer (3.5 mm radius) on
+    # H2 would have sat on D3's +VIN joint (3.1 mm), with D3's body 4.08 mm away and this check passing.
+    # Every pad on the screw's side (the top: the head and washer sit there) within 4.0 mm of the centre.
+    for fp in board.GetFootprints():
+        if fp.GetReference() == h.GetReference():
+            continue
+        for p in fp.Pads():
+            if not p.IsOnLayer(pcbnew.F_Cu):
+                continue
+            poly = p.GetEffectivePolygon(pcbnew.F_Cu)
+            d = ToMM(int(poly.SquaredDistance(h.GetPosition()) ** 0.5))
+            if d < 4.0:
+                print(f"   {h.GetReference()} @ {hc}: {fp.GetReference()} pad {p.GetNumber()} ({p.GetNetname()}) "
+                      f"{d:.2f} mm from centre")
 
 print("\n== 4. (no screen on the lite board)")
 

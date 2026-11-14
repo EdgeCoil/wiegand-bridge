@@ -41,6 +41,22 @@ padmask = bytearray(F.NX * F.NY)
 for fp in board.GetFootprints():
     for p in fp.Pads():
         F.mark_box(padmask, p.GetBoundingBox(), 0.45 - 0.2)
+# rev 3 audit round 1 (G8): no via in a via-free rule area (the back legend, title and mark). Mark every
+# cell whose via (0.3 mm radius) would reach into one; `fits` needs rv cells (0.2 mm) round the centre
+# free as well, so 0.15 mm of growth here covers the rest.
+for z in board.Zones():
+    if z.GetIsRuleArea() and z.GetDoNotAllowVias():
+        poly = pcbnew.SHAPE_POLY_SET(z.Outline())
+        b = z.GetBoundingBox()
+        x0, y0 = ToMM(b.GetLeft()) - 0.4, ToMM(b.GetTop()) - 0.4
+        x1, y1 = ToMM(b.GetRight()) + 0.4, ToMM(b.GetBottom()) + 0.4
+        i0, j0 = F.cell(x0, y0)
+        i1, j1 = F.cell(x1, y1)
+        for i in range(max(i0, 0), min(i1, F.NX - 1) + 1):
+            for j in range(max(j0, 0), min(j1, F.NY - 1) + 1):
+                x, y = F.X0 + i * F.RES, F.Y0 + j * F.RES
+                if poly.Collide(pcbnew.VECTOR2I(mm(x), mm(y)), mm(0.15)):
+                    padmask[j * F.NX + i] = 1
 sig.append(padmask)
 # obstacles are inflated by clearance + half a 0.25 mm track (+ half a grid step); a 0.6 mm via needs
 # 0.175 mm more than a track's centreline, so 2 grid cells of free space around the centre is enough.

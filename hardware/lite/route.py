@@ -95,6 +95,7 @@ def preroute_usb(board):
     track(board, pts, "VBUS", 0.5, pcbnew.B_Cu)
     preroute_usb_data(board)
     buck_ground(board)
+    buck_nodes(board)
     # rev 2: R87 (VBUS bleed) sits just above D3's VBUS pad; join them here, as Freerouting left R87
     # open in eight of eight attempts once the J1 shell keep-out was in
     r87 = {p.GetNumber(): p.GetPosition() for p in board.FindFootprintByReference("R87").Pads()}
@@ -117,6 +118,30 @@ def buck_ground(board):
     track(board, [(cx, py), (cx, cy)], "GND", 0.4)
     for dx in (1.15, 2.25):
         via(board, mm(px + dx), mm(py), gnd)
+
+
+def buck_nodes(board):
+    """rev 3 audit round 1 (G2, G3): lay the buck's three small nodes before Freerouting sees them.
+    - +3V3 out: L1's +3V3 pad (1, right) straight across to C5's +3V3 pad, and up between the caps to
+      C4's, 0.5 mm: the two output caps now meet at the inductor (it was ~19 mm of 0.3 mm to C5).
+    - Switch node: U2's SW pin (5) up through the gap between L1's pads and into its SW pad (2), 0.5 mm.
+    - FB: U2's pin 1 straight down to R92, and one 0.25 mm run along the row of FB pads (R91, R92, C47),
+      ~4 mm in all; it was 17 mm, routed past C1's +VIN pad.
+    - C5's GND pad joined to buck_ground's GND run, so the output loop closes on F.Cu too."""
+    T = pcbnew.ToMM
+    pad = lambda ref, n: next((T(p.GetPosition().x), T(p.GetPosition().y))
+                              for p in board.FindFootprintByReference(ref).Pads() if p.GetNumber() == n)
+    l1, c4, c5 = pad("L1", "1"), pad("C4", "1"), pad("C5", "1")
+    track(board, [l1, c5, c4], "+3V3", 0.5)          # no corner: the pad centres differ by 0.05 mm (G9)
+    sw, l2 = pad("U2", "5"), pad("L1", "2")
+    track(board, [sw, (sw[0], 112.3), (l2[0] + 0.4, 112.3)], "U2_SW", 0.5)
+    fb = pad("U2", "1")
+    r91, r92, c47 = pad("R91", "2"), pad("R92", "1"), pad("C47", "2")
+    track(board, [fb, r92], "U2_FB", 0.25)
+    track(board, [r91, r92], "U2_FB", 0.25)
+    track(board, [r92, c47], "U2_FB", 0.25)
+    g4 = pad("U2", "4")
+    track(board, [(g4[0] + 2.25, g4[1]), pad("C5", "2")], "GND", 0.4)
 
 
 # rev 2: USB D+/D- as laid by the rev 2 route that passed review (41b4b54). The corridor between C6 and
