@@ -207,3 +207,59 @@ Rgs g s 1e12
 * optimistic for hold-up (from 3.3 V at ~1 uA it settles VRTC at ~2.85 V): a hold-up run must start the EDLC at the
 * guaranteed start voltage, not at this model's operating point. Reverse leakage (nA) not modelled.
 .model DBAV170 D(IS=2e-10 N=2.0 RS=1.0 CJO=2p)
+
+* ---------------- AP63200 buck, adjustable (Diodes DS41326 Rev 3-2, Nov 2024), routed-copper sim (sim1) ----------------
+* VFB 792/800/808 mV (CCM, -40..85 C, 3.8-32 V); fSW 500 kHz; RDS(on) HS 125 mohm typ (no max given), LS 68 typ;
+* IPEAK 2.5-3.1 A; UVLO rising 3.30/3.50/3.70 V, hysteresis 440 mV typ; tSS 4 ms typ (no limits given).
+* Averaged peak-current-mode model: the commanded inductor current is a PI function of the FB error (gp A/V, wi A/V/s),
+* FITTED to the datasheet's Figure 17 load step (cal_ap63200.py), not assumed. The FB divider and feed-forward C are
+* board parts outside the model. The inductor current il follows the command with a 1 us lag, slew-limited by the
+* inductor, (VIN - VOUT - il x rsw)/L rising and -(VOUT)/L falling, and clamped to [0, ilim]; with rsw (HS switch +
+* inductor DCR) it also gives dropout at low VIN (100 % duty, "low dropout mode", datasheet section 13).
+* Not modelled: the 500 kHz ripple, PFM at light load, spread spectrum. Nodes: vin, sw-side output (lx = L1's switch
+* end is folded in: vout is L1's output pad), fb, gnd.
+.subckt AP63200 vin vout fb gnd params: vref=0.8 gp=1 wi=1e5 ilim=2.5 eta=0.85 tss=4m vuv=3.5 vhys=0.44 lind=6.8u rsw=0.2
+Xuv vin uvst gnd SCHMITT vr={vuv} vf={vuv-vhys} w=0.01
+Bss gnd ss I = V(uvst,gnd) > 0.5 ? (V(ss,gnd) < {vref} ? {vref/tss}*1u : 0) : -V(ss,gnd)*1e-3
+Css ss gnd 1u
+Rss ss gnd 1e9
+Be err gnd V = V(ss,gnd) - V(fb,gnd)
+Rerr err gnd 1e9
+Bint gnd int I = V(uvst,gnd) > 0.5 ? ( (V(err,gnd) > 0 ? (V(int,gnd) < {ilim}) : (V(int,gnd) > -0.5)) ? {wi}*V(err,gnd)*1u : 0 ) : -V(int,gnd)*1e-3
+Cint int gnd 1u
+Rint int gnd 1e9
+Bcmd cmd gnd V = V(uvst,gnd)*max(0, min({ilim}, {gp}*V(err,gnd) + V(int,gnd)))
+Rcmd cmd gnd 1e9
+* il state: 1 uF integrator, dI/dt = clamp((cmd - il)/1us, falling limit, rising limit)
+Bil gnd il I = 1u*max(-max(V(vout,gnd),0.05)/{lind}, min(max(V(vin,gnd)-V(vout,gnd)-V(il,gnd)*{rsw},0)/{lind}, (V(cmd,gnd)-V(il,gnd))/1u))
+Cil il gnd 1u
+Ril il gnd 1e9
+Bout gnd vout I = max(V(il,gnd),0)
+Bin vin gnd I = (V(vout,gnd)*max(V(il,gnd),0)/(max(V(vin,gnd),1)*{eta}) + 22u) * min(1, max(0, V(vin,gnd)/0.5))
+.ends AP63200
+
+* ---------------- sim1: input parts (datasheets in the audit folder sim1/ds) ----------------
+* D1 SS56 (R+O, C18199169): 60 V; VF <= 0.70 V at 5 A (the 50-60 V column); IR <= 0.2 mA at 25 C. Fitted ~0.45 V at 0.2 A.
+.model DSS56 D(IS=2e-5 N=1.2 RS=0.04 BV=60 IBV=0.2m CJO=200p)
+* D3 SS34 (MDD, C8678): 40 V; VF <= 0.55 V at 3 A, its only guaranteed point. typ: ~0.34 V at 0.45 A; max: the
+* guaranteed 0.55 V reached already at 0.45 A (the USB budget's corner).
+.model DSS34T D(IS=5e-6 N=1.1 RS=0.03 BV=40 IBV=0.5m CJO=250p)
+.model DSS34M D(IS=1.4e-8 N=1.1 RS=0.05 BV=40 IBV=0.5m CJO=250p)
+* D2 SMAJ18CA (R+O, C19077539): bidirectional, VRWM 18 V, VBR 20.0-22.1 V at 1 mA, VC 29.2 V at IPP 13.7 A (10/1000 us):
+* dynamic R (29.2 - 22.1)/13.7 = 0.52 ohm. Two junctions back to back; bv sets the corner.
+.subckt TVSBI a k params: bv=21
+D1 a m DTVSB
+D2 k m DTVSB
+Rm1 m a 1e9
+Rm2 m k 1e9
+.model DTVSB D(IS=1e-12 N=1 RS=0.26 BV={bv} IBV=1m CJO=1n)
+.ends TVSBI
+* TPS3808G30 (TI SBVS050N): VIT 2.79 V +-1.25 % (-40..85 C), hysteresis ~1 % VIT, td 12/20/28 ms (CT open),
+* open-drain RESET (VOL 0.4 V at 1 mA ~ 400 ohm ASSUMED), 20 us SENSE-to-RESET. Below VDD ~0.8 V RESET is held low.
+.subckt TPS3808 sense rst gnd params: vit=2.79 td=20m
+Xs sense st gnd SCHMITT vr={vit*1.01} vf={vit} w=0.003
+Bt gnd tmr I = V(st,gnd) > 0.5 ? 1u/{td} : -V(tmr,gnd)*1e-3
+Ct tmr gnd 1u
+Rt tmr gnd 1e9
+Brst rst gnd I = (V(tmr,gnd) < 1 ? 1 : 0) * max(V(rst,gnd),0)/400 + (V(sense,gnd) < 0.8 ? max(V(rst,gnd),0)/400 : 0)
+.ends TPS3808

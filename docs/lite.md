@@ -105,6 +105,15 @@ corner, at the buck's output on load release; limit 3.6 V, which is also the mod
 maximum, +30 mV). It passes on an assumed loop with margins too thin to lean on, so the routed-copper
 simulation and the bench test below settle it.
 
+**Routed-copper simulation (sim1, 2026-11-15, board 23feb1d; `hardware/lite/sim/REPORT.md`).** The
+regulator's loop is now fitted to the datasheet's measured load step (Figure 17) rather than assumed: it
+is about 4× faster than the pre-layout guess. On the extracted copper of every power net, all checks pass
+at every fixed corner and in a 200 × 8 Monte Carlo of each (6,400 runs, copper and lumped): +3V3 at the
+module **3.148–3.455 V** under a 350 mA burst (margins 148 / 145 mV; the copper costs ~12 mV), no
+resonance in burst trains at 0.5–50 kHz, start-up peak 3.399 V with ≥ 3.22 V when EN rises, and a 16 V
+hot-plug peaks at 18.6 V at the regulator (35 V absolute). Not modelled: PFM ripple at light load and
+the real loop, which the bench scope step below covers.
+
 **How the C6 was chosen.** The ESP32 modules JLCPCB stocks split on that field: `2` (Standard only) for
 every S3-WROOM-1/-1U, S3-MINI-1, WROOM-32E, WROVER-E, C3-MINI-1 and C6-MINI-1; `0` for the C3-WROOM-02,
 C6-WROOM-1, C61-MINI-1 and C5-WROOM-1. The C3-WROOM-02 (the cec-bridge's module) has 15 GPIOs, which this
@@ -320,8 +329,9 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
 Seven rounds, each a fresh reviewer: 1 should-fix and 10 suggestions; 1 and 6; 1 and 2; then 0 and 1, 0 and 1,
 0 and 2 (the last three in the check scripts and a JP2 pour clearance); round 7 at 23feb1d: **CLEAN, no
 findings**. Every finding was fixed; none was declined. Reports and responses are kept outside the
-repository (`audit/lite-c6/dfm1..7/report.md`). Next in the pipeline: the routed-copper simulation with
-Monte Carlo, then an Economic quote and the bench tests below (the +3V3 scope step first).
+repository (`audit/lite-c6/dfm1..7/report.md`). The routed-copper simulation with Monte Carlo
+followed (2026-11-15, all pass; see Revision 3 above and `hardware/lite/sim/REPORT.md`). Next: an
+Economic quote and the bench tests below (the +3V3 scope step first).
 
 ## Results, revision 3 (re-routed after audit round 3, 2026-11-14)
 
@@ -434,7 +444,7 @@ unexpose the ESPHome status light from Assist (HA auto-exposes new lights).
 
 In order: power first with nothing attached (3.3 V, input current); then **scope +3V3 at U1 pin 2**
 during continuous 802.11b transmission at 4.4 V (USB) and 16 V in, burst and release (the
-simulation's margins are 34 and 30 mV at the routed board's 38 mΩ, on an assumed averaged loop,
-and 3.6 V is the module's absolute maximum); flash over USB alone; then the
+routed-copper simulation gives 3.148–3.455 V on a loop fitted to the datasheet; it cannot show PFM
+ripple, and 3.6 V is the module's absolute maximum); flash over USB alone; then the
 reader (reads, keypad, LED and BEEP); then emulation against another controller, or against the
 full board acting as the controller, with `wiegand_send_26`; then RS-485 loopback at 9600 baud.
