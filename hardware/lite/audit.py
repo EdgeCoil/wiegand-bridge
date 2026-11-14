@@ -285,7 +285,10 @@ for ref in HAND_SMD:
     own = {p.GetNetCode() for p in fp.Pads()}
     for pad in fp.Pads():
         L = pcbnew.B_Cu if pad.IsOnLayer(pcbnew.B_Cu) else pcbnew.F_Cu
-        pp = pad.GetEffectivePolygon(L)
+        # round 5 (G1): the pad grown by THT_GAP, intersected with each object, as the THT check above does;
+        # measuring from the pad's vertices missed copper 0.34-0.40 mm from the middle of an edge
+        grown = pcbnew.SHAPE_POLY_SET()
+        pad.TransformShapeToPolygon(grown, L, pcbnew.FromMM(THT_GAP - 0.01), pcbnew.FromMM(0.005), pcbnew.ERROR_OUTSIDE)
         near = []
         for o in others:
             if o.GetNetCode() in own or not o.IsOnLayer(L) or (isinstance(o, pcbnew.PAD) and o.GetParentFootprint() == fp):
@@ -299,11 +302,12 @@ for ref in HAND_SMD:
         for poly, what in near:
             if not poly.OutlineCount():
                 continue
-            d = min(ToMM(int(poly.SquaredDistance(pp.Outline(0).CPoint(i)) ** 0.5)) for i in range(pp.Outline(0).PointCount()))
-            if d < THT_GAP:
+            hit = pcbnew.SHAPE_POLY_SET(poly)
+            hit.BooleanIntersection(grown)
+            if hit.Area() > 0:
                 tht_bad += 1
                 print(f"   HAND-SOLDER CLEARANCE {ref}.{pad.GetNumber()} ({pad.GetNetname()}) {board.GetLayerName(L)}: "
-                      f"{what} {d:.3f} mm")
+                      f"{what} within {THT_GAP} mm")
 print(f"   {tht_bad} problems")
 
 # rev 3 audit round 2 (S1): every IC's bypass capacitor within BYPASS_MAX mm of track of its supply pin.
