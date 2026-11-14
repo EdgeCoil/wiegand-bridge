@@ -315,6 +315,14 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
   round 1), and footprint silk is trimmed 0.2 mm off pads.
 - A rule area keeps top-layer tracks out from under J1's shell (stitching vias stay allowed).
 
+## Audit loop, revision 3: CLEAN at round 7 (2026-11-14)
+
+Seven rounds, each a fresh reviewer: 1 should-fix and 10 suggestions; 1 and 6; 1 and 2; then 0 and 1, 0 and 1,
+0 and 2 (the last three in the check scripts and a JP2 pour clearance); round 7 at 23feb1d: **CLEAN, no
+findings**. Every finding was fixed; none was declined. Reports and responses are kept outside the
+repository (`audit/lite-c6/dfm1..7/report.md`). Next in the pipeline: the routed-copper simulation with
+Monte Carlo, then an Economic quote and the bench tests below (the +3V3 scope step first).
+
 ## Results, revision 3 (re-routed after audit round 3, 2026-11-14)
 
 - Round 3 (0 blockers, 1 should-fix, 2 suggestions) found a +3V3 via in C41's paste pad: `rail_3v3()`'s
