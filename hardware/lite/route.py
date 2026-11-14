@@ -100,6 +100,7 @@ def preroute_usb(board):
     rs485_bus(board)
     bypass(board)
     fb_sense(board)
+    rail_3v3(board)
     # rev 2: R87 (VBUS bleed) sits just above D3's VBUS pad; join them here, as Freerouting left R87
     # open in eight of eight attempts once the J1 shell keep-out was in
     r87 = {p.GetNumber(): p.GetPosition() for p in board.FindFootprintByReference("R87").Pads()}
@@ -153,6 +154,21 @@ def bypass(board):
         track(board, [u[pins[-1]], c["1"]], "+3V3", 0.3)
         if len(pins) > 1:
             track(board, [u[pins[0]], u[pins[1]]], "+3V3", 0.3)
+
+
+def rail_3v3(board):
+    """rev 3 audit round 2 reroute: with C37 moved from beside R75 to U9 pin 8 (S1) and R88/R89 beside
+    D19 (G4), the +3V3 group at the bottom right (U9, C37, U3, C44, D26, R75) never joined the rest:
+    6 of 6 attempts stuck at the same connection. One link laid here: a via under R90's +3V3 pad (the
+    nearest of the main group), In2 straight down to the routing band at y 133, along it to a via under
+    R75's +3V3 pad. 0.3 mm (these parts draw a few mA; U9 up to ~60 mA driving a terminated bus)."""
+    r90, r75 = _pads(board, "R90")["1"], _pads(board, "R75")["2"]
+    net = board.FindNet("+3V3")
+    ya, yb, yband = r90[1] + 1.1, r75[1] + 1.25, 133.0
+    for (x, y), p in (((r90[0], ya), r90), ((r75[0], yb), r75)):
+        via(board, mm(x), mm(y), net)
+        track(board, [p, (x, y)], "+3V3", 0.3)
+    track(board, [(r90[0], ya), (r90[0], yband), (r75[0], yband), (r75[0], yb)], "+3V3", 0.3, pcbnew.In2_Cu)
 
 
 def fb_sense(board):
