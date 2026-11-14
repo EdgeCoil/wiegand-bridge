@@ -96,6 +96,7 @@ def preroute_usb(board):
     preroute_usb_data(board)
     buck_ground(board)
     buck_nodes(board)
+    rs485_a(board)
     # rev 2: R87 (VBUS bleed) sits just above D3's VBUS pad; join them here, as Freerouting left R87
     # open in eight of eight attempts once the J1 shell keep-out was in
     r87 = {p.GetNumber(): p.GetPosition() for p in board.FindFootprintByReference("R87").Pads()}
@@ -118,6 +119,19 @@ def buck_ground(board):
     track(board, [(cx, py), (cx, cy)], "GND", 0.4)
     for dx in (1.15, 2.25):
         via(board, mm(px + dx), mm(py), gnd)
+
+
+def rs485_a(board):
+    """rev 3 audit round 1 reroute: R68 (the termination) sits right of J3, so RS485_A from pin 7 must pass
+    pin 8 (RS485_B). Freerouting ran it 0.18 mm under pin 8's ring in both first attempts (rev 3's first
+    route needed the same hand edit). Laid here instead: from pin 7 down and along y + 2.0, 0.8 mm clear
+    of pin 8's pad, up into R68's A pad. Under J3's plastic body on F.Cu, where nothing else runs."""
+    T = pcbnew.ToMM
+    j3 = {p.GetNumber(): (T(p.GetPosition().x), T(p.GetPosition().y)) for p in board.FindFootprintByReference("J3").Pads()}
+    r68 = {p.GetNumber(): (T(p.GetPosition().x), T(p.GetPosition().y)) for p in board.FindFootprintByReference("R68").Pads()}
+    (x7, y7), (rx, ry) = j3["7"], r68["1"]
+    y = y7 + 2.0
+    track(board, [(x7, y7), (x7 + 2.0, y), (rx - (y - ry), y), (rx, ry)], "RS485_A", 0.25)
 
 
 def buck_nodes(board):
@@ -200,6 +214,10 @@ def fanout_gnd(board):
              if t.GetClass() == "PCB_VIA"]
     holes = [(pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y), p) for f in board.GetFootprints()
              for p in f.Pads()]
+    # rev 3 audit round 1 (G8): never in a via-only rule area (the back silk); the first reroute put
+    # 11 fan-out vias there, since this ran before Freerouting and knew nothing of them
+    viafree = [pcbnew.SHAPE_POLY_SET(z.Outline()) for z in board.Zones()
+               if z.GetIsRuleArea() and z.GetDoNotAllowVias()]
     n = 0
     for f in board.GetFootprints():
         for p in f.Pads():
@@ -219,6 +237,8 @@ def fanout_gnd(board):
                     x, y = px + rad * math.cos(a), py + rad * math.sin(a)
                     pt = pcbnew.VECTOR2I(mm(x), mm(y))
                     clash = own.Contains(pt)   # rev 10 put vias 0.9 mm from the CENTRE: inside big pads
+                    if any(z.Collide(pt, mm(0.3 + 0.02)) for z in viafree):
+                        clash = True
                     from placement import BOARD
                     bx0, by0, bw, bh = BOARD
                     if not (bx0 + 0.9 < x < bx0 + bw - 0.9 and by0 + 0.9 < y < by0 + bh - 0.9):
