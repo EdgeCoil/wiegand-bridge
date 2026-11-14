@@ -123,6 +123,8 @@ if not m or m.group(1) != "0":
     fail("tall-part clash")
 if re.search(r"H\d @ .*from centre", r.stdout):
     fail("part inside a screw-head keep-out")
+if "BYPASS FAR" in r.stdout or "== 8. IC supply pin" not in r.stdout:
+    fail("an IC's bypass capacitor is too far (track length) from its supply pin")
 
 # --- 3. padgap ------------------------------------------------------------------------------------
 section(3, "padgap.py 0.25")

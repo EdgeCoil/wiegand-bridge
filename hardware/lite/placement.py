@@ -5,7 +5,10 @@
 Revision 3: board 46 x 53 mm at (100, 100), the ESP32-C6-WROOM-1 top right (18.0 mm wide, antenna
 over the top edge). Rev 3 audit round 1 moved the buck's feedback parts under U2's FB pin (C1 into
 their old row), turned C5 so its +3V3 pad meets C4's at L1, and moved D3 up (R87 beside it) so no
-exposed copper lies within 4 mm of H2's centre. The text below is revision 2's.
+exposed copper lies within 4 mm of H2's centre. Round 2 put every IC's bypass capacitor on its
+supply pin's side (C37 at U9 pin 8, C44 under U3, U4 and U11 turned so pin 5 faces C16 / C41) and
+the RS-485 surge resistors R88/R89 beside D19, so the bus runs terminal -> D19 -> R88/R89 -> U9.
+The text below is revision 2's.
 
 Board 42 x 47 mm at (100, 100) -- lite rev 2 (42 x 44 in rev 1; the extra 3 mm is a band at
 y 128.5-131.5 for rev 2's audit additions, everything below it moved down 3 mm) -- lite rev 1 was (the full board is 90 x 95). Top right: the ESP32-S3-MINI-1
@@ -66,7 +69,7 @@ at("C5", 108.8, 111.5, 270)      # ... and up (rev 3 round 1, G3): both +3V3 pad
 at("U2", 104.0, 114.9, 0)
 at("C3", 101.6, 114.9, 90)      # BST, beside pin 6
 at("C2", 106.9, 117.45, 90)     # input cap beside pin 3 (rev 2: 1206, down clear of U2 and the RESET legend)
-at("C1", 103.6, 121.6, 0)       # rev 2: 1206; rev 3 round 1: down into the feedback parts' old row
+at("C1", 103.6, 121.9, 0)       # rev 2: 1206; rev 3 round 1: down into the feedback parts' old row; round 2: 0.3 lower, room for the sense vias
 at("D2", 107.2, 123.3 + 4, 90)      # TVS in its own column: the SMA pads run 3 mm past the courtyard
 at("D1", 103.5, 124.5 + 4, 90)
 at("F1", 103.6, 130.2 + DY + 4 + 2, 0)
@@ -77,10 +80,10 @@ at("R92", 103.05, 118.7, 270)    # pad 1 (FB) up, under pin 1; GND down
 at("C47", 104.5, 118.7, 90)      # pad 2 (FB) up, +3V3 down
 
 # --- reader lines: one column per terminal pin (D0, D1, LED, BEEP), buffers above -------------------
-at("U4", 114.6, 114.8, 0)       # pads clear of Q3's (the SOT-23 pads run 0.5 mm past its courtyard)       # D0 / D1 buffer
-at("C16", 109.2, 117.3, 90)
-at("U11", 121.0, 115.2, 0)      # left of C13, so the EN cap has room      # LED / BEEP buffer
-at("C41", 121.0, 118.2, 0)   # rev 3: moved under U11, clear of the C6 module's USB pads
+at("U4", 114.6, 114.8, 180)   # round 2 (S1): turned so VCC (pin 5) faces C16 below it       # pads clear of Q3's (the SOT-23 pads run 0.5 mm past its courtyard)       # D0 / D1 buffer
+at("C16", 114.6, 118.05, 270)   # round 2 (S1): under U4 pin 5, +3V3 pad up (was 15 mm of track away)
+at("U11", 121.0, 115.2, 180)   # round 2 (S1): turned so VCC (pin 5) faces C41 below it      # left of C13, so the EN cap has room      # LED / BEEP buffer
+at("C41", 121.0, 118.45, 270)   # round 2 (S1): under U11 pin 5, +3V3 pad up (was 33 mm of track away)
 for cx, (q, rg, rgd, rs, z, c, rp) in zip((111.6, 117.5, 123.4, 129.3),
                                           (("Q3", "R24", "R25", "R9", "D5", "C14", "R11"),
                                            ("Q4", "R26", "R27", "R10", "D6", "C15", "R12"),
@@ -101,17 +104,19 @@ at("D19", 125.65, 130.3 + DY + 4 + 2, 0)     # A/B, between pins 7-8
 at("U9", 134.5 + 4, 131.9 + DY + 4 + 2, 180)     # A/B pads toward the terminal
 at("R65", 134.0 + 4, 127.0 + 4, 0)
 at("R75", 137.2 + 4, 127.0 + 4, 0)
-at("C37", 140.2 + 4, 127.0 + 4, 0)
+at("C37", 142.0, 142.725, 90)   # round 2 (S1): beside U9 pin 8 (+3V3 pad level with it), between U9 and D3; was 44 mm of track away
 at("D26", 139.0 + 4, 129.4 + 4 + 2, 0)      # rev 2: BAT54 feeding the line pull-ups, where the bias pair was
 # --- rev 2 audit round 1: the new band (y 128.5-131.5) ---------------------------------------------
 at("R95", 136.4 + 4, 129.6 + 4 + 2, 90)     # rev 2 round 2: +3V3_PU bleed, in C46's land (C46 removed)
 at("R87", 142.0, 139.7, 90)      # VBUS bleed; round 1: left of D3 (between U9 and D3), its VBUS pad (1, lower) beside D3's
-at("R88", 133.0 + 4, 129.9 + 4 + 2, 90)     # RS-485 surge resistors, above U9
-at("R89", 134.5 + 4, 129.9 + 4 + 2, 90)
+# round 2 (G4): the RS-485 surge resistors beside D19's A/B pads, level with them, so route.py lays the
+# bus J3 -> D19 -> R88/R89 in that order (they were above U9, fed from J3 past D19 on branches)
+at("R88", 129.0, 140.25, 0)      # A
+at("R89", 129.0, 138.35, 0)      # B
 at("R86", 128.0 + 4, 130.0 + 4 + 2, 90)     # EN series, above U3
 at("C45", 126.4 + 4, 130.0 + 4 + 2, 90)     # MR filter
 at("U3", 130.0 + 4, 132.5 + DY + 4 + 2, 90)      # rev 2: reset supervisor, between D19 and U9 (the LED labels fill the
-at("C44", 129.8 + 4, 129.6 + DY + 4 + 2, 0)      # column beside EN); EN and RST_MR are slow signals, routed in from here
+at("C44", 134.175, 144.65, 180)   # round 2 (S1): under U3's VCC pins 5/6 (+3V3 pad under pin 6); was above U3      # column beside EN); EN and RST_MR are slow signals, routed in from here
 at("R68", 133.6 + 4, 137.3 + DY + 4 + 2, 0)
 at("JP2", 131.0 + 4, 140.0 + DY + 4 + 2, 0, "B")   # hand-bridged: on the back, under the terminal
 

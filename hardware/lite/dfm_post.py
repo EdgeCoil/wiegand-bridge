@@ -18,6 +18,7 @@ PCB = os.path.join(HERE, "wiegand-bridge-lite.kicad_pcb")
 mm, ToMM = pcbnew.FromMM, pcbnew.ToMM
 EP = {}                                             # no exposed pads on the lite board
 DIODE_POUR = {"D1": 2.0, "D3": 2.0}     # extra copper around each non-GND pad, mm
+SCREW_R = 4.0 + 0.05                    # mm: audit.py section 3's keep-out, plus the 72-gon's chord error
 
 
 def circle_poly(x, y, r, n=24):
@@ -75,6 +76,12 @@ def pours(board):
     # pads, and at equal priority KiCad fills them in file order, which follows UUIDs and changed from
     # one run to the next (2026-10-27: the same copper gave D1's pours 28.5 / 14.9 mm2 and 19.7 / 19.9).
     prio = 5                                  # above the GND pour
+    # hole centres from placement.py: in this second process both GetFootprints() and
+    # FindFootprintByReference("H2") yield bare SwigPyObjects (KiCad 9.0.2 SWIG; see main())
+    import sys
+    sys.path.insert(0, HERE)
+    from placement import PLACE
+    holes = [(mm(PLACE[r][0]), mm(PLACE[r][1])) for r in PLACE if r.startswith("H")]
     for ref, extra in sorted(DIODE_POUR.items()):
         fp = board.FindFootprintByReference(ref)
         for p in sorted(fp.Pads(), key=lambda q: q.GetNumber()):
@@ -92,11 +99,24 @@ def pours(board):
             z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
             z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
             z.SetZoneName(f"pour_{ref}_{p.GetNumber()}")
-            ol = z.Outline()
-            ol.NewOutline()
+            ps = pcbnew.SHAPE_POLY_SET()
+            ps.NewOutline()
             for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()),
                          (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom())):
-                ol.Append(x, y)
+                ps.Append(x, y)
+            # rev 3 audit round 2 (G2): no pour within an M3 screw head / washer's reach (4.0 mm of each
+            # hole's centre). D3's +VIN pour reached 2.51 mm from H2, under the head, with only mask between.
+            for hx, hy in holes:
+                ps.BooleanSubtract(circle_poly(hx, hy, mm(SCREW_R), 72))
+            ps.Fracture()
+            # copy plain points into the zone's own outline: z.SetOutline(ps) segfaulted (ownership)
+            pts = [[(ps.Outline(k).CPoint(i).x, ps.Outline(k).CPoint(i).y) for i in range(ps.Outline(k).PointCount())]
+                   for k in range(ps.OutlineCount())]
+            ol = z.Outline()
+            for ring in pts:
+                ol.NewOutline()
+                for x, y in ring:
+                    ol.Append(x, y)
             board.Add(z)
             print(f"pour {ref}.{p.GetNumber()} {p.GetNetname()}")
 

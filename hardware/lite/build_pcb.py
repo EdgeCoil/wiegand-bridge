@@ -267,6 +267,13 @@ def main():
             if g.GetLayer() == pcbnew.F_SilkS and max(bb.GetWidth(), bb.GetHeight()) < mm(1.5):
                 g.SetLayer(pcbnew.Cmts_User)
     trim_silk(board, BOARD[2], BOARD[3], order_free=True)
+    # rev 3 audit round 2 (G3): EasyEDA's circle on D7/D23 (C2297, pad 1 = ANODE) contradicted every
+    # other diode mark on the board (cathode); their chamfered outlines already mark the cathode end.
+    # L1 is non-polar: trim_silk's pin-1 dot there meant nothing.
+    for ref in ("D7", "D23", "L1"):
+        for g in board.FindFootprintByReference(ref).GraphicalItems():
+            if g.GetLayer() == pcbnew.F_SilkS and g.GetClass() == "PCB_SHAPE" and g.GetShape() == pcbnew.SHAPE_T_CIRCLE:
+                g.SetLayer(pcbnew.Cmts_User)
     # D8's pin-1 circle (EasyEDA's, beyond pad 1) sat in the FAULT label once trim_silk nudged it off pad 1: re-centred at x + 2.15 (0.15 clear of the label).
     for g in board.FindFootprintByReference("D8").GraphicalItems():
         if g.GetLayer() == pcbnew.F_SilkS and g.GetClass() == "PCB_SHAPE" and g.GetShape() == pcbnew.SHAPE_T_CIRCLE:

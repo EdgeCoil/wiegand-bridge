@@ -194,6 +194,24 @@ for h in holes:
             if d < 4.0:
                 print(f"   {h.GetReference()} @ {hc}: {fp.GetReference()} pad {p.GetNumber()} ({p.GetNetname()}) "
                       f"{d:.2f} mm from centre")
+    # rev 3 audit round 2 (G2): and every non-GND track and zone fill on F.Cu: D3's +VIN pour reached
+    # 2.51 mm from H2 while the pad check passed. (GND under a washer is harmless.)
+    for t in board.GetTracks():
+        if t.GetLayer() != pcbnew.F_Cu or t.GetNetname() == "GND" or t.GetClass() == "PCB_VIA":
+            continue
+        ps = pcbnew.SHAPE_POLY_SET()
+        t.TransformShapeToPolygon(ps, pcbnew.F_Cu, 0, pcbnew.FromMM(0.005), pcbnew.ERROR_OUTSIDE)
+        d = ToMM(int(ps.SquaredDistance(h.GetPosition()) ** 0.5))
+        if d < 4.0:
+            print(f"   {h.GetReference()} @ {hc}: track {t.GetNetname()} {d:.2f} mm from centre")
+    for z in board.Zones():
+        if z.GetIsRuleArea() or z.GetNetname() == "GND" or not z.IsOnLayer(pcbnew.F_Cu):
+            continue
+        fill = z.GetFilledPolysList(pcbnew.F_Cu)
+        if fill.OutlineCount():
+            d = ToMM(int(fill.SquaredDistance(h.GetPosition()) ** 0.5))
+            if d < 4.0:
+                print(f"   {h.GetReference()} @ {hc}: zone {z.GetZoneName() or z.GetNetname()} fill {d:.2f} mm from centre")
 
 print("\n== 4. (no screen on the lite board)")
 
@@ -259,4 +277,54 @@ for fp in board.GetFootprints():
                     print(f"   THT CLEARANCE {fp.GetReference()}.{pad.GetNumber()} ({pad.GetNetname()}) "
                           f"{board.GetLayerName(L)}: {what} [{o.GetNetname()}]")
 print(f"   {tht_bad} problems")
-sys.exit(1 if tht_bad else 0)
+
+# rev 3 audit round 2 (S1): every IC's bypass capacitor within BYPASS_MAX mm of track of its supply pin.
+# C37 sat 44 mm of track from U9 pin 8 (12.9 mm away, on the far side), and C41/C44/C16 15-33 mm, with
+# every other check passing. Shortest path over the net's tracks and vias (pads join what lies on them).
+BYPASS_MAX = 5.0
+BYPASS = (("U1", "2", "C11"), ("U2", "3", "C2"), ("U9", "8", "C37"), ("U11", "5", "C41"),
+          ("U4", "5", "C16"), ("U3", "6", "C44"))
+print(f"\n== 8. IC supply pin to its bypass capacitor, track length (<= {BYPASS_MAX} mm)")
+import heapq
+from collections import defaultdict
+bp_bad = 0
+for ic, pin, cap in BYPASS:
+    src = [p for p in board.FindFootprintByReference(ic).Pads() if p.GetNumber() == pin][0]
+    dst = [p for p in board.FindFootprintByReference(cap).Pads() if p.GetNetname() == src.GetNetname()][0]
+    net = src.GetNetname()
+    G = defaultdict(list)
+    pts = set()
+    for t in board.GetTracks():
+        if t.GetNetname() != net:
+            continue
+        if t.GetClass() == "PCB_VIA":
+            q = t.GetPosition()
+            k = (q.x, q.y, "via")
+            for L in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu"):
+                G[k].append(((q.x, q.y, L), 0.0)); G[(q.x, q.y, L)].append((k, 0.0))
+            pts |= {(q.x, q.y, L) for L in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu")}
+        else:
+            L = board.GetLayerName(t.GetLayer())
+            a_, b_ = (t.GetStart().x, t.GetStart().y, L), (t.GetEnd().x, t.GetEnd().y, L)
+            G[a_].append((b_, ToMM(t.GetLength()))); G[b_].append((a_, ToMM(t.GetLength())))
+            pts |= {a_, b_}
+
+    def on(pad):
+        return [n for n in pts if pad.IsOnLayer(board.GetLayerID(n[2])) and pad.HitTest(pcbnew.VECTOR2I(n[0], n[1]))]
+    S, D = on(src), set(on(dst))
+    dist = {n: 0.0 for n in S}
+    q = [(0.0, n) for n in S]
+    while q:
+        dd, n = heapq.heappop(q)
+        if dd > dist.get(n, 1e9) or n in D:
+            continue
+        for m, w in G[n]:
+            if dd + w < dist.get(m, 1e9):
+                dist[m] = dd + w
+                heapq.heappush(q, (dd + w, m))
+    L_ = min((dist[n] for n in D if n in dist), default=float("inf"))
+    flag = "OK" if L_ <= BYPASS_MAX else "BYPASS FAR"
+    bp_bad += flag != "OK"
+    print(f"   {ic}.{pin} -> {cap}: {L_:.1f} mm  {flag}")
+print(f"   {bp_bad} problems")
+sys.exit(1 if tht_bad or bp_bad else 0)

@@ -97,6 +97,9 @@ def preroute_usb(board):
     buck_ground(board)
     buck_nodes(board)
     rs485_a(board)
+    rs485_bus(board)
+    bypass(board)
+    fb_sense(board)
     # rev 2: R87 (VBUS bleed) sits just above D3's VBUS pad; join them here, as Freerouting left R87
     # open in eight of eight attempts once the J1 shell keep-out was in
     r87 = {p.GetNumber(): p.GetPosition() for p in board.FindFootprintByReference("R87").Pads()}
@@ -119,6 +122,56 @@ def buck_ground(board):
     track(board, [(cx, py), (cx, cy)], "GND", 0.4)
     for dx in (1.15, 2.25):
         via(board, mm(px + dx), mm(py), gnd)
+
+
+def _pads(board, ref):
+    T = pcbnew.ToMM
+    return {p.GetNumber(): (T(p.GetPosition().x), T(p.GetPosition().y)) for p in board.FindFootprintByReference(ref).Pads()}
+
+
+def rs485_bus(board):
+    """rev 3 audit round 2 (G4): the bus through D19's pads before the surge resistors (THVD1420 10.1
+    item 3: protection in the path, not on a branch). A: J3.7 diagonally up to D19.1, then on to R88.1.
+    B: J3.8 on B.Cu up past D19 to a via above D19.2 (its A pad is in the way on F.Cu), down into
+    D19.2, then on to R89.1."""
+    j3, d19, r88, r89 = (_pads(board, r) for r in ("J3", "D19", "R88", "R89"))
+    (x7, y7), (ax, ay), (bx, by) = j3["7"], d19["1"], d19["2"]
+    track(board, [(x7, y7), (ax, y7 - (ax - x7)), (ax, ay), r88["1"]], "RS485_A", 0.25)
+    vx, vy = bx, by - 1.35
+    track(board, [j3["8"], (vx, vy)], "RS485_B", 0.25, pcbnew.B_Cu)
+    via(board, mm(vx), mm(vy), board.FindNet("RS485_B"))
+    track(board, [(vx, vy), (bx, by), r89["1"]], "RS485_B", 0.25)
+
+
+def bypass(board):
+    """rev 3 audit round 2 (S1): each IC's VCC pin straight to its bypass capacitor, which placement.py
+    now puts on that pin's side (C37 was 44 mm of track from U9.8, C41 33 mm, C44 23-25, C16 15).
+    audit.py section 8 checks the track distance on the finished board."""
+    for ic, pins, cap in (("U9", ("8",), "C37"), ("U11", ("5",), "C41"), ("U4", ("5",), "C16"),
+                          ("U3", ("5", "6"), "C44")):
+        u, c = _pads(board, ic), _pads(board, cap)
+        track(board, [u[pins[-1]], c["1"]], "+3V3", 0.3)
+        if len(pins) > 1:
+            track(board, [u[pins[0]], u[pins[1]]], "+3V3", 0.3)
+
+
+def fb_sense(board):
+    """rev 3 audit round 2 (G1): the divider's top (R91.1, C47.1) senses +3V3 at the output caps, not
+    downstream. A via on the L1 -> C5 -> C4 run between C4 and C5 (beside SW2's pad 1), In2 down
+    and diagonally to a via under C47.1 and one under R91.1. In2 lies under the In1 ground plane, away
+    from the switch node; the sense carries only the divider's ~70 uA."""
+    c4, c5, c47, r91 = (_pads(board, r)["1"] for r in ("C4", "C5", "C47", "R91"))
+    mx, my = c4[0], (c4[1] + c5[1]) / 2
+    vx = mx + 1.4
+    net = board.FindNet("+3V3")
+    track(board, [(mx, my), (vx, my)], "+3V3", 0.25)
+    via(board, mm(vx), mm(my), net)
+    vy = c47[1] + 0.975                     # 0.22 mm below the FB parts' +3V3 pads, 0.25 above C1's
+    y1 = vy - (vx - c47[0])                 # 45 degrees down to the via under C47
+    track(board, [(vx, my), (vx, y1), (c47[0], vy), (r91[0], vy)], "+3V3", 0.25, pcbnew.In2_Cu)
+    for p in (c47, r91):
+        via(board, mm(p[0]), mm(vy), net)
+        track(board, [p, (p[0], vy)], "+3V3", 0.25)
 
 
 def rs485_a(board):
