@@ -65,8 +65,9 @@ left unconnected; re-run it from `build_pcb.py` until it exits 0.
 **Space parts by pad extents, not courtyards.** KiCad's 0603 courtyard is 3.0 × 1.5 mm (generous)
 while the EasyEDA footprints' courtyards stop short of their pad ends (the SMA, SOT-23 and TSOT pads
 run up to 0.9 mm past them), so a courtyard check passed three placements whose pads overlapped and
-whose routes failed on exactly those pads. `padgap.py` is the check; the 12 remaining
-`courtyards_overlap` DRC warnings between cell passives are accepted (pads ≥ 0.25 mm apart).
+whose routes failed on exactly those pads. `padgap.py` is the check; the remaining
+`courtyards_overlap` DRC warnings are accepted (pads ≥ 0.25 mm apart): 11 on rev 3, between the cell
+passives, R91/R92/C47 and R65/C6 (count them from DRC, not from here).
 `route.py` also pre-routes the USB-C's VBUS pad pair, which Freerouting never joins.
 
 ## Ordering at JLCPCB

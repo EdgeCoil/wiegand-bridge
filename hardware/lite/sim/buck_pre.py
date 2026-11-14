@@ -35,7 +35,7 @@ os.makedirs(OUT, exist_ok=True)
 NET = """* lite rev 3 buck, pre-layout ({tag})
 .include {models}
 Vs src 0 {vin}
-Rs src vin 0.2
+Rs src vin {rs}
 XC1 vin 0 MLCC c0=10u v0=40 m=1.75 k={cink} esr=5m vop={vin}
 XC2 vin 0 MLCC c0=10u v0=40 m=1.75 k={cink} esr=5m vop={vin}
 XU2 vin 3v3 fb 0 AP63203 vref={vref} gp=4 wi=2e5 ilim=2.5 tss=2m
@@ -73,12 +73,15 @@ def run(tag, **p):
 
 
 rows = []
-for vin, (vref, r91, r92), cink, cok in itertools.product(
-        (4.4, 8.0, 12.0, 16.0),
+# (supply, its source resistance). Audit round 2 (G5): 3.79 V is the USB-only input AT U2 on guaranteed
+# figures (VBUS 4.40 V, SS34 0.55 V at its only guaranteed point, 0.45 A x ~0.14 ohm of VBUS/+VIN copper),
+# so it has no further source resistance. The AP63200 recommends >= 3.8 V; below ~3.45 V it can't hold 3.39 V.
+for (vin, rs), (vref, r91, r92), cink, cok in itertools.product(
+        ((3.79, 0.0), (4.4, 0.2), (8.0, 0.2), (12.0, 0.2), (16.0, 0.2)),
         ((0.792, 46.53e3, 15.15e3), (0.800, 47e3, 15e3), (0.808, 47.47e3, 14.85e3)),
         (0.8, 1.1), (0.72, 1.2)):
     tag = f"v{vin:g}_r{vref*1000:.0f}_ci{cink}_co{cok}"
-    m = run(tag, vin=vin, vref=vref, r91=r91, r92=r92, cink=cink, cok=cok, rbase=3.3 / 0.060, rcu=RCU)
+    m = run(tag, vin=vin, rs=rs, vref=vref, r91=r91, r92=r92, cink=cink, cok=cok, rbase=3.3 / 0.060, rcu=RCU)
     rows.append((tag, m))
     print(f"{tag:28} set {m.get('vset', float('nan')):.3f}  start max {m.get('vmax_start', float('nan')):.3f}  "
           f"burst min {m.get('vmin_burst', float('nan')):.3f}  release max {m.get('vmax_release', float('nan')):.3f}  "

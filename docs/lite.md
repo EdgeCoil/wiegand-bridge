@@ -195,7 +195,13 @@ frames are at most 31 bits.
   out of on 2026-11-13. The input capacitors are the full board's 1206 50 V part (C13585) since rev 2;
   rev 1's 0805 25 V parts held only 40–55 % of 10 µF at 12–16 V.
 - **USB-C VBUS → SS34 → the buck input.** With 12 V present the diode is reverse-biased; from USB
-  alone the buck sees 4.6 V (minimum 3.8). No ESD part on D+/D− (the port is inside the enclosure).
+  alone the buck sees about 4.3 V typically (4.75 V VBUS, the SS34's ~0.38 V at 0.45 A, a little copper).
+  On guaranteed figures (audit round 2, G5) it is **3.79 V**: VBUS 4.40 V at the cable's far end, the
+  SS34's 0.55 V (its only guaranteed Vf, at 3 A), and 0.45 A through ~0.14 Ω of VBUS and +VIN track.
+  That is at the AP63200's recommended minimum (3.8 V). It still starts (rising UVLO ≤ 3.70 V, ~0.44 V
+  hysteresis) and in dropout needs only ~3.45 V for 3.39 V out, so the rail holds; the margin is the
+  headroom, not the regulator. `buck_pre.py` has a 3.79 V corner, but its averaged model has no
+  dropout limit, so that corner shows only the loop. No ESD part on D+/D− (the port is inside the enclosure).
   R87 (1 kΩ) bleeds D3's reverse leakage off VBUS when no cable is attached: at the SS34's 0.5 mA
   maximum (25 °C, 40 V) that is 0.5 V, under the 0.8 V a Type-C source waits for before it attaches.
   MDD also guarantees ≤ 5 mA at 125 °C (40 V): interpolated, about 2 mA at 85 °C, so VBUS could sit
@@ -260,7 +266,8 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
 - The four line cells stand in columns above their terminal pins with the surge parts at the
   terminal; the buck and input chain run down the left edge from the top-left hole; the USB-C is
   on the right edge below the module.
-- Silkscreen text is ≥ 1.0 mm, JLCPCB's minimum (the back-side title and URL are 1.2 mm); the
+- Silkscreen text is ≥ 1.0 mm, JLCPCB's minimum (everything is 1.0 mm since rev 3 round 1; the
+  back title was 1.2 mm before); the
   only part on the back is the termination jumper.
 - **Parts are spaced by pad extents, not courtyards.** The EasyEDA footprints' courtyards stop
   short of their pad ends (SMA, SOT-23 and TSOT pads run up to 0.9 mm past them), so three routing
@@ -369,6 +376,7 @@ unexpose the ESPHome status light from Assist (HA auto-exposes new lights).
 
 In order: power first with nothing attached (3.3 V, input current); then **scope +3V3 at U1 pin 2**
 during continuous 802.11b transmission at 4.4 V (USB) and 16 V in, burst and release (the
-simulation's margins are 22 and 31 mV, and 3.6 V is the module's absolute maximum); flash over USB alone; then the
+simulation's margins are 34 and 30 mV at the routed board's 38 mΩ, on an assumed averaged loop,
+and 3.6 V is the module's absolute maximum); flash over USB alone; then the
 reader (reads, keypad, LED and BEEP); then emulation against another controller, or against the
 full board acting as the controller, with `wiegand_send_26`; then RS-485 loopback at 9600 baud.
