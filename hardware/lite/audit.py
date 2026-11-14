@@ -234,10 +234,9 @@ silk_audit()
 # must have other-net tracks, vias and other parts' pads >= THT_GAP away (scope: see UNFITTED); the pour is held off by the
 # .kicad_dru rule. Polygon test, not SHAPE.GetClearance (which reports a gap for overlapping shapes).
 THT_GAP = 0.4
-# Accepted (Lite audit round 3 to judge): J1's rear shell legs sit 0.31-0.38 mm from the module's
-# bottom-edge pads U1.25-27 (IO21/IO47 LED sinks, U1.26 open), fixed since rev 1 by where the antenna
-# edge and the USB-C both have to be. Held to that measured floor instead of THT_GAP.
-THT_ALLOW = {("J1", "14", "U1"): 0.30}
+# Rev 2 held J1.14 to a 0.30 mm floor against the S3-MINI-1's bottom pads. Rev 3 audit round 6 (G2): on
+# the C6-WROOM-1 J1.14's nearest U1 pad is 1.68 mm away, so the exception only weakened the check. Gone.
+THT_ALLOW = {}
 print(f"\n== 7. other-net copper within {THT_GAP} mm of a soldered through-hole pin, or of a hand-bridged SMD pad (pour too)")
 tht_bad = 0
 others = [t for t in board.GetTracks()] + [p for p in board.GetPads()]
@@ -279,7 +278,12 @@ for fp in board.GetFootprints():
 # rev 3 audit round 4 (G1): the hand-bridged SMD jumper too, pour included. The .kicad_dru rule held pour
 # off through-hole pins only, and JP2 sat 0.25 mm from the back GND pour. Nets of the jumper's own pads
 # don't count: bridging joins them anyway.
-HAND_SMD = ("JP2",)
+# Round 6 (G2, optional): every SMD part fitted by hand (no LCSC number in netlist.py), not a fixed list
+sys.path.insert(0, HERE)
+from netlist import PARTS  # noqa: E402
+HAND_SMD = tuple(ref for ref, _fp, _v, lcsc, _pads in PARTS if lcsc is None and not ref.startswith("H")
+                 and all(p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD for p in board.FindFootprintByReference(ref).Pads()))
+print(f"   hand-fitted SMD parts checked: {', '.join(HAND_SMD) or 'none'}")
 for ref in HAND_SMD:
     fp = board.FindFootprintByReference(ref)
     own = {p.GetNetCode() for p in fp.Pads()}

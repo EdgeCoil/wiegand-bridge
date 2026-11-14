@@ -110,6 +110,10 @@ for k in kinds:
 # --- 2. audit.py ----------------------------------------------------------------------------------
 section(2, "audit.py (clashes, widths, keep-outs, antenna, silkscreen)")
 r = subprocess.run([sys.executable, os.path.join(HERE, "audit.py")], capture_output=True, text=True)
+# rev 3 audit round 6 (G1): audit.py exits 1 on section 7 (hand-soldered pins / pads) or 8 (bypass) problems;
+# this used to be ignored, so a planted via 0.35 mm from JP2 ended ALL CHECKS PASSED
+if r.returncode:
+    fail("audit.py reported problems (sections 7/8: hand-soldered clearance, bypass distance)")
 lines = [ln for ln in r.stdout.splitlines() if ln.strip() and "assert" not in ln]
 for ln in lines:
     print("  ", ln)
