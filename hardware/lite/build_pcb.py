@@ -259,12 +259,13 @@ def main():
     # Marks are kept whole and nudged, never cut. LOOK at the silk plot after any change here.
     # Parts with no orientation to mark: J1 (USB-C, symmetric, no pad "1") and the tact switches
     # (either way round). Their short strokes would be read as marks and get a pin-1 dot, or fail
-    # for want of a spot, so they go to Fab first.
+    # for want of a spot, so they go to User.Comments first (not F.Fab: audit.py takes a part's Fab
+    # drawing as its body, and the strokes alone made SW1/SW2 look 0.15 mm apart).
     for ref in ("J1", "SW1", "SW2"):
         for g in list(board.FindFootprintByReference(ref).GraphicalItems()):
             bb = g.GetBoundingBox()
             if g.GetLayer() == pcbnew.F_SilkS and max(bb.GetWidth(), bb.GetHeight()) < mm(1.5):
-                g.SetLayer(pcbnew.F_Fab)
+                g.SetLayer(pcbnew.Cmts_User)
     trim_silk(board, BOARD[2], BOARD[3], order_free=True)
     # D8's pin-1 circle (EasyEDA's, beyond pad 1) sat in the FAULT label once trim_silk nudged it off pad 1: re-centred at x + 2.15 (0.15 clear of the label).
     for g in board.FindFootprintByReference("D8").GraphicalItems():

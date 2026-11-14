@@ -70,10 +70,12 @@ of the toolkit with FB on the divider, so the loop is ASSUMED and there is no 50
 capacitance at their tolerance extremes), a Wi-Fi burst on a 60 mA base and a 25 mA RS-485 load.
 First run (300 mA burst, no copper): set-point 3.224-3.391 V; worst dip 3.074 V, worst peak 3.545 V.
 Audit round 1 (G4) found the burst too small and the copper missing. Rerun with a 350 mA step behind
-70 mΩ of +3V3 copper (rev 3 as first routed), limits read at the module: worst dip **3.022 V** (low corner, burst;
-limit 3.0 V, +22 mV), worst peak **3.569 V** (high corner, release; limit 3.6 V, which is also the
-module's absolute maximum, +31 mV). It passes on an assumed loop with margins too thin to lean on, so
-the routed-copper simulation and the bench test below settle it.
+the +3V3 copper, limits read at the module: at 70 mΩ (rev 3 as first routed) worst 3.022 / 3.569 V;
+at **38 mΩ** (the re-routed board, shortest path L1 → U1 pin 2, `python3 buck_pre.py --rcu 0.038`)
+worst dip **3.034 V** (low corner, burst; limit 3.0 V, +34 mV) and worst peak **3.570 V** (high
+corner, at the buck's output on load release; limit 3.6 V, which is also the module's absolute
+maximum, +30 mV). It passes on an assumed loop with margins too thin to lean on, so the routed-copper
+simulation and the bench test below settle it.
 
 **How the C6 was chosen.** The ESP32 modules JLCPCB stocks split on that field: `2` (Standard only) for
 every S3-WROOM-1/-1U, S3-MINI-1, WROOM-32E, WROVER-E, C3-MINI-1 and C6-MINI-1; `0` for the C3-WROOM-02,
@@ -277,6 +279,29 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
 - Back silkscreen is via-free (rule areas over each text and each feature of the mark, since rev 3
   round 1), and footprint silk is trimmed 0.2 mm off pads.
 - A rule area keeps top-layer tracks out from under J1's shell (stitching vias stay allowed).
+
+## Results, revision 3 (re-routed after audit round 1, 2026-11-14)
+
+- Board 46 × 53 mm, 4 layers, re-routed from scratch. The first attempts showed three
+  causes of failure, each fixed in the generator, not by hand:
+  - `route.py`'s GND fan-out ignored the new via-free silk areas: 11 vias under back silk.
+  - Freerouting ran RS485_A 0.18 mm under J3 pin 8: that line is now pre-laid.
+  - The via-free zones under rev 2's 18 mm mark and three-line title sat over the main routing
+    channel: four attempts in four left 1–3 connections open. The mark is now 9 mm behind the module
+    and the title two lines behind the terminal block.
+- Then 2 of 4 attempts came out clean; attempt 10 was frozen (fewer sub-0.1 mm segments).
+  `freeze.py` now drops segments under 0.05 mm (was 0.02; G9). Dropping one 0.025 mm EN jog moved a
+  diagonal to 0.139 mm from a BEEP_RX via, so that jog is collapsed onto its other end in
+  `routing.json` (the one hand edit).
+- `verify.py`: ALL CHECKS PASSED (online, including the Economic check). `jlc_check.py`: JLC PLACEMENT
+  OK. DRC: 4 hole_clearance (J1's pegs) and 11 courtyard overlaps, nothing else. The silk classes
+  of the first rev 3 route (silk_over_copper, silk_edge_clearance, silk_overlap) are gone.
+- 0 unconnected; 65 of 65 GND pads on the plane; 0 problems in the screw keep-out, silk text and
+  hand-soldered-pin checks; no vias under back silk.
+- Buck: FB node 4.7 mm, switch node 6.8 mm, C4/C5 joined at L1. +3V3 from L1 to U1 pin 2 is ~38 mΩ
+  on the shortest path (was ~70). USB D+/D− 18.5 / 17.8 mm (pre-laid, unchanged).
+- A rebuild from `routing.json` on a second machine is identical to the routing machine's board
+  (`edgecoil_pcb.canon`, 2647 lines and 17 zone fills).
 
 ## Results, revision 2
 

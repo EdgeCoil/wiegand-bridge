@@ -25,7 +25,8 @@ import route  # noqa: E402
 JSON = os.path.join(HERE, "routing.json")
 
 
-SHORT = 20000      # nm: Freerouting stubs under 0.02 mm (Lite audit round 2 found nine, 0.1 nm to 13 um)
+SHORT = 50000      # nm: Freerouting stubs under 0.05 mm (Lite audit round 2 found nine, 0.1 nm to 13 um, at 0.02;
+                   # rev 3 audit round 1, G9: nine more at 0.021-0.045 mm, so 0.05 since)
 NEAR = 2000        # nm: end points this close are the same point
 
 
