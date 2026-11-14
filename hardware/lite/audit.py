@@ -238,7 +238,7 @@ THT_GAP = 0.4
 # bottom-edge pads U1.25-27 (IO21/IO47 LED sinks, U1.26 open), fixed since rev 1 by where the antenna
 # edge and the USB-C both have to be. Held to that measured floor instead of THT_GAP.
 THT_ALLOW = {("J1", "14", "U1"): 0.30}
-print(f"\n== 7. other-net copper within {THT_GAP} mm of a soldered through-hole pin")
+print(f"\n== 7. other-net copper within {THT_GAP} mm of a soldered through-hole pin, or of a hand-bridged SMD pad (pour too)")
 tht_bad = 0
 others = [t for t in board.GetTracks()] + [p for p in board.GetPads()]
 # Every plated through-hole pin someone solders: JLC's and the hand-fitted ones (J14, J8 on the full
@@ -276,6 +276,34 @@ for fp in board.GetFootprints():
                             else "via" if o.GetClass() == "PCB_VIA" else "track")
                     print(f"   THT CLEARANCE {fp.GetReference()}.{pad.GetNumber()} ({pad.GetNetname()}) "
                           f"{board.GetLayerName(L)}: {what} [{o.GetNetname()}]")
+# rev 3 audit round 4 (G1): the hand-bridged SMD jumper too, pour included. The .kicad_dru rule held pour
+# off through-hole pins only, and JP2 sat 0.25 mm from the back GND pour. Nets of the jumper's own pads
+# don't count: bridging joins them anyway.
+HAND_SMD = ("JP2",)
+for ref in HAND_SMD:
+    fp = board.FindFootprintByReference(ref)
+    own = {p.GetNetCode() for p in fp.Pads()}
+    for pad in fp.Pads():
+        L = pcbnew.B_Cu if pad.IsOnLayer(pcbnew.B_Cu) else pcbnew.F_Cu
+        pp = pad.GetEffectivePolygon(L)
+        near = []
+        for o in others:
+            if o.GetNetCode() in own or not o.IsOnLayer(L) or (isinstance(o, pcbnew.PAD) and o.GetParentFootprint() == fp):
+                continue
+            poly = pcbnew.SHAPE_POLY_SET()
+            o.TransformShapeToPolygon(poly, L, 0, pcbnew.FromMM(0.005), pcbnew.ERROR_INSIDE)
+            near.append((poly, o.GetNetname()))
+        for z in board.Zones():
+            if not z.GetIsRuleArea() and z.IsOnLayer(L) and z.GetNetCode() not in own:
+                near.append((pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(L)), z.GetNetname() + " pour"))
+        for poly, what in near:
+            if not poly.OutlineCount():
+                continue
+            d = min(ToMM(int(poly.SquaredDistance(pp.Outline(0).CPoint(i)) ** 0.5)) for i in range(pp.Outline(0).PointCount()))
+            if d < THT_GAP:
+                tht_bad += 1
+                print(f"   HAND-SOLDER CLEARANCE {ref}.{pad.GetNumber()} ({pad.GetNetname()}) {board.GetLayerName(L)}: "
+                      f"{what} {d:.3f} mm")
 print(f"   {tht_bad} problems")
 
 # rev 3 audit round 2 (S1): every IC's bypass capacitor within BYPASS_MAX mm of track of its supply pin.

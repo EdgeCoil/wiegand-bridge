@@ -332,6 +332,10 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
 - The +3V3 trunk (L1 → U1 pin 2, ~37 mΩ) is pre-laid and unchanged, so the buck sim's 38 mΩ figures hold.
 - The rebuild from `routing.json` on a second machine is identical (`edgecoil_pcb.canon`, 2600 lines,
   17 zone fills).
+- Round 4 (0 blockers, 0 should-fix, 1 suggestion): the back GND pour sat 0.25 mm from both pads of JP2,
+  the hand-bridged termination jumper (the pour rule covered through-hole pins only). The generated
+  `.kicad_dru` now holds pour 0.4 mm off JP2's pads (a fill change only, `routing.json` untouched), and
+  `audit.py` section 7 checks hand-bridged SMD pads against tracks, vias, pads and pour.
 
 ## Results, revision 3 (re-routed after audit round 1, 2026-11-14)
 

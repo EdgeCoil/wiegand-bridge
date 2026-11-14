@@ -303,6 +303,10 @@ def write_dru():
     0.255 mm), as on the full board. The zone filler and kicad-cli DRC both honour it."""
     open(os.path.join(os.path.dirname(OUT), "wiegand-bridge-lite.kicad_dru"), "w").write(
         '(version 1)\n(rule "tht_pin_pour"\n  (condition "A.Type == \'Pad\' && A.Pad_Type == \'Through-hole\' && B.Type == \'Zone\'")\n'
+        '  (constraint clearance (min 0.4mm)))\n'
+        # rev 3 audit round 4 (G1): and off the hand-bridged jumper's SMD pads; the back GND pour sat 0.25 mm
+        # from both pads of JP2, where an overreaching blob shorts RS485_A/B to GND
+        '(rule "hand_smd_pad_pour"\n  (condition "A.Type == \'Pad\' && A.memberOfFootprint(\'JP2\') && B.Type == \'Zone\'")\n'
         '  (constraint clearance (min 0.4mm)))\n')
 
 

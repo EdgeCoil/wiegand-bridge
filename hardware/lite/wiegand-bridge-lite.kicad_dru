@@ -2,3 +2,6 @@
 (rule "tht_pin_pour"
   (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole' && B.Type == 'Zone'")
   (constraint clearance (min 0.4mm)))
+(rule "hand_smd_pad_pour"
+  (condition "A.Type == 'Pad' && A.memberOfFootprint('JP2') && B.Type == 'Zone'")
+  (constraint clearance (min 0.4mm)))
