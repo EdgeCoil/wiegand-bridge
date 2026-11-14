@@ -64,6 +64,32 @@ properly rather than patched:
 | G9: nine near-zero segments | Gone with the re-route; `route.py`'s pre-laid tracks avoid sub-0.1 mm corners |
 | G10: footprint silk on or within 0.18 mm of pads | Footprint silk is cut back 0.2 mm from every pad (the toolkit's `trim_silk`, vendored); marks are kept whole and nudged. J1 and the tact switches carry no marks |
 
+### Revision 3, audit round 2 (2026-11-14)
+
+0 blockers, 1 should-fix, 6 suggestions; all fixed, and the board re-routed again.
+
+| Finding | Change |
+|---|---|
+| **S1**: C37, U9's bypass, sat 12.9 mm away and 44 mm of track from U9 pin 8; C41 (U11), C44 (U3) and C16 (U4) were also on the far side of their parts (15–33 mm of track) | C37 beside U9 pin 8, C44 under U3's VCC pins, C16 left of U4 and C41 right of U11, each linked to its pin by `route.py` (1.6–4.5 mm). **`audit.py` section 8 fails any IC whose bypass is over 5 mm of track from its supply pin**, and `verify.py` enforces it |
+| G1: the FB divider sensed +3V3 27–33 mm downstream | `route.py` `fb_sense()`: R91/C47 sense on In2 from a via between C4 and C5 |
+| G2: D3's +VIN pour reached 2.51 mm from H2's centre | `dfm_post.py` pours stop 4 mm from each hole; `audit.py` section 3 now checks every non-GND F.Cu track and zone fill as well as pads |
+| G3: the pin-1 dots on D7/D23 marked the anode, every other diode's the cathode; L1 had a dot | No circle on D7, D23 or L1; the LEDs' chamfered outlines mark the cathode |
+| G4: the RS-485 lines reached the transceiver from J3 directly, D19 on a branch | R88/R89 beside D19; `route.py` `rs485_bus()` lays J3 → D19 → R88/R89 for A and B |
+| G5: on guaranteed figures the USB-only input is 3.79 V | Stated under *Power*; a 3.79 V corner in `buck_pre.py` |
+| G6: stale numbers; `sim/out/` untracked | Corrected; ignored |
+
+**The re-route needed most of +3V3 laid by hand.** With C37 no longer beside R75, the parts below the
+module lost their path to the rest of +3V3, and Freerouting left one +3V3 join open in every attempt
+(24 attempts, the failing join moving each time something was pre-laid). Turning U4/U11 so their VCC
+faced the caps made it worse (their inputs ended up on the far side), and was undone. +3V3 is now a
+planned tree in `route.py` `rail_3v3()`:
+- an In2 trunk (0.6 mm) from a hub via between C4 and C5 to C11 at the module's supply pin (the FB sense
+  leaves the same via);
+- a spine down the left of the module's C/R column into C41 (U11's bypass), with stubs to C12 and R5;
+- In2 from R4 to a via under R90, then down to the routing band at y 133 and along it to R75;
+- D26 round its NC pad to R75's via;
+- an In2 branch down to C44 and along below U9 to its pin 8 (C37).
+
 **Pre-layout simulation of the AP63200 stage** (`hardware/lite/sim/buck_pre.py`; the averaged AP63203 model
 of the toolkit with FB on the divider, so the loop is ASSUMED and there is no 500 kHz ripple or PFM): 48 corners
 (input 4.4 / 8 / 12 / 16 V, VFB 792 / 800 / 808 mV with the divider at its 1 % extremes, input and output
@@ -286,6 +312,20 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
 - Back silkscreen is via-free (rule areas over each text and each feature of the mark, since rev 3
   round 1), and footprint silk is trimmed 0.2 mm off pads.
 - A rule area keeps top-layer tracks out from under J1's shell (stitching vias stay allowed).
+
+## Results, revision 3 (re-routed after audit round 2, 2026-11-14)
+
+- Attempt 1 of the last batch, frozen; both of that batch's first two attempts were clean (the other
+  had J1.14 ↔ RS485_DE under 0.4 mm on B.Cu). 734 tracks and vias; no hand edit to `routing.json`.
+- `verify.py`: ALL CHECKS PASSED (online). `jlc_check.py`: JLC PLACEMENT OK. DRC: 4 hole_clearance (J1's
+  pegs) and 15 courtyard overlaps (C16/U4, C16/SW2 courtyards only, C41/U11, C41/C13, C41/R4 are new;
+  padgap 0 under 0.25 mm, no body clash).
+- Bypass track lengths: U1.2–C11 3.2 mm, U2.3–C2 3.6, U9.8–C37 1.6, U11.5–C41 3.0, U4.5–C16 4.5,
+  U3.6–C44 1.8.
+- +3V3 L1 → U1 pin 2 ~37.7 mΩ (shortest path, T-junctions resolved), so the buck sim's 38 mΩ figures hold.
+- Screw keep-out, silk text and hand-soldered-pin checks: 0 problems; 65/65 GND pads on the plane.
+- The rebuild from `routing.json` on a second machine is identical (`edgecoil_pcb.canon`, 2603 lines,
+  17 zone fills).
 
 ## Results, revision 3 (re-routed after audit round 1, 2026-11-14)
 
