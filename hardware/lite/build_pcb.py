@@ -120,10 +120,11 @@ def labels(board):
     f = board.FindFootprintByReference("SW1").GetPosition()
     text_from(board, "BOOT", pcbnew.ToMM(f.x), silk_top(board, "SW1") - 0.2, "bottom", 1.0, 0)
     f = board.FindFootprintByReference("SW2").GetPosition()
-    text(board, "RESET", pcbnew.ToMM(f.x) - 3.0, pcbnew.ToMM(f.y) + 3.75, 1.0, 0)   # below, between C2 and U4
+    text(board, "RESET", pcbnew.ToMM(f.x) - 4.5, pcbnew.ToMM(f.y) + 3.75, 1.0, 0)   # below, between C2 and C16 (rev 3 r2: 1.5 mm left)
     for ref, name in (("D7", "PWR"), ("D8", "FAULT"), ("D23", "OK")):   # vertical, right of each LED
         f = board.FindFootprintByReference(ref).GetPosition()
-        text(board, name, pcbnew.ToMM(f.x) + 3.4, pcbnew.ToMM(f.y), 1.0, 90)
+        dy = -1.0 if name == "OK" else 0.0     # rev 3 r2: clear of C41 (beside U11's VCC)
+        text(board, name, pcbnew.ToMM(f.x) + 3.4, pcbnew.ToMM(f.y) + dy, 1.0, 90)
     f = board.FindFootprintByReference("JP2").GetPosition()
     text(board, "TERM", pcbnew.ToMM(f.x), pcbnew.ToMM(f.y) - 2.6, 1.0, 0, pcbnew.B_SilkS)
     f = board.FindFootprintByReference("J1").GetPosition()

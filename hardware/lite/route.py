@@ -148,12 +148,18 @@ def bypass(board):
     """rev 3 audit round 2 (S1): each IC's VCC pin straight to its bypass capacitor, which placement.py
     now puts on that pin's side (C37 was 44 mm of track from U9.8, C41 33 mm, C44 23-25, C16 15).
     audit.py section 8 checks the track distance on the finished board."""
-    for ic, pins, cap in (("U9", ("8",), "C37"), ("U11", ("5",), "C41"), ("U4", ("5",), "C16"),
-                          ("U3", ("5", "6"), "C44")):
+    for ic, pins, cap in (("U9", ("8",), "C37"), ("U3", ("5", "6"), "C44")):
         u, c = _pads(board, ic), _pads(board, cap)
         track(board, [u[pins[-1]], c["1"]], "+3V3", 0.3)
         if len(pins) > 1:
             track(board, [u[pins[0]], u[pins[1]]], "+3V3", 0.3)
+    # U4 and U11 (74LVC2G17, VCC = pin 5, top middle): the cap beside the part, the link up and over the
+    # neighbouring pin (6 on U4, under SW2's body; 4 on U11). C41 also joins R4's +3V3 pad in the column.
+    for ic, cap, dy in (("U4", "C16", 0.9), ("U11", "C41", 1.0)):
+        u5, c1 = _pads(board, ic)["5"], _pads(board, cap)["1"]
+        y = u5[1] - dy
+        track(board, [u5, (u5[0], y), (c1[0], y), c1], "+3V3", 0.3)
+    track(board, [_pads(board, "C41")["1"], _pads(board, "R4")["1"]], "+3V3", 0.3)
 
 
 def rail_3v3(board):
@@ -173,9 +179,6 @@ def rail_3v3(board):
     xb = 137.65                                # the branch down to U9/U3, clear of the TERM legend's via-free box
     track(board, [(r90[0], ya), (r90[0], yband), (xb, yband), (r75[0], yband), (r75[0], yb)], "+3V3", 0.3,
           pcbnew.In2_Cu)
-    # U4 and U11 (their caps C16, C41) to R90, on F.Cu under the buffers' VCC side
-    c16, c41 = _pads(board, "C16")["1"], _pads(board, "C41")["1"]
-    track(board, [c16, c41, (c41[0] + 2.2, c41[1]), r90], "+3V3", 0.3)
     # D26 (the line pull-ups' feed) round its NC pad to the via under R75
     d26 = _pads(board, "D26")["1"]
     track(board, [d26, (145.1, d26[1]), (145.1, yb), (r75[0], yb)], "+3V3", 0.3)

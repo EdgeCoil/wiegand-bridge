@@ -80,10 +80,11 @@ at("R92", 103.05, 118.7, 270)    # pad 1 (FB) up, under pin 1; GND down
 at("C47", 104.5, 118.7, 90)      # pad 2 (FB) up, +3V3 down
 
 # --- reader lines: one column per terminal pin (D0, D1, LED, BEEP), buffers above -------------------
-at("U4", 114.6, 114.8, 180)   # round 2 (S1): turned so VCC (pin 5) faces C16 below it       # pads clear of Q3's (the SOT-23 pads run 0.5 mm past its courtyard)       # D0 / D1 buffer
-at("C16", 114.6, 118.05, 270)   # round 2 (S1): under U4 pin 5, +3V3 pad up (was 15 mm of track away)
-at("U11", 121.0, 115.2, 180)   # round 2 (S1): turned so VCC (pin 5) faces C41 below it      # left of C13, so the EN cap has room      # LED / BEEP buffer
-at("C41", 121.0, 118.45, 270)   # round 2 (S1): under U11 pin 5, +3V3 pad up (was 33 mm of track away)
+at("U4", 114.6, 114.8, 0)       # pads clear of Q3's (the SOT-23 pads run 0.5 mm past its courtyard)       # D0 / D1 buffer
+at("C16", 112.45, 115.0, 270)   # round 2 (S1): left of U4 and clear of SW2's body (y <= 113.6), joined to pin 5 over pin 6 (~4.5 mm; was 15). Turning
+                                 # U4/U11 180 instead put their inputs on the far side and 18 reroutes failed
+at("U11", 121.0, 115.2, 0)      # left of C13, so the EN cap has room      # LED / BEEP buffer
+at("C41", 122.95, 113.9, 270)   # round 2 (S1): right of U11, joined to pin 5 over pin 4 (~2.5 mm; was 33)
 for cx, (q, rg, rgd, rs, z, c, rp) in zip((111.6, 117.5, 123.4, 129.3),
                                           (("Q3", "R24", "R25", "R9", "D5", "C14", "R11"),
                                            ("Q4", "R26", "R27", "R10", "D6", "C15", "R12"),
