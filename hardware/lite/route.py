@@ -200,6 +200,12 @@ def rail_3v3(board):
     track(board, [(hx, hy), (hx + (hy - ty), ty), (tx, ty)], "+3V3", 0.6, pcbnew.In2_Cu)
     via(board, mm(tx), mm(ty), net)
     track(board, [(tx, ty), c11], "+3V3", 0.5)
+    # The column's +3V3 pads (C11, C12, R5, R4) alternate with other nets, so R5's was boxed in (5 of 6
+    # attempts): a spine down the column's left side from that via into C41's +3V3 pad, stubs to C12, R5.
+    c12, r5, c41 = _pads(board, "C12")["1"], _pads(board, "R5")["1"], _pads(board, "C41")["1"]
+    track(board, [(tx, ty), (tx, c41[1] - 0.3), c41], "+3V3", 0.3)
+    for p in (c12, r5):
+        track(board, [p, (tx, p[1])], "+3V3", 0.3)
     r4 = _pads(board, "R4")["1"]
     qx, qy = r4[0] - 1.2, r4[1] + 0.075
     via(board, mm(qx), mm(qy), net)
