@@ -4,7 +4,8 @@
 (2026-10-27, below) takes its review's three open items, a passive-to-IC audit and that audit's own
 review, and grows the board to 42 × 47 mm to fit them. Revision 3 (2026-11-13, below) moves to the
 ESP32-C6-WROOM-1 and the AP63200 so the board can be assembled on JLCPCB's Economic service, and grows
-it to 46 × 51 mm. The firmware validates for the C6; **no board has been made.** Nothing here is verified on hardware. Files: [`hardware/lite/`](../hardware/lite/),
+it to 46 × 53 mm; its first review round (2026-11-14, *Revision 3, audit round 1*) moved the buck's
+feedback and output parts and re-routed the board. The firmware validates for the C6; **no board has been made.** Nothing here is verified on hardware. Files: [`hardware/lite/`](../hardware/lite/),
 [`firmware/wiegand-bridge-lite.yaml`](../firmware/wiegand-bridge-lite.yaml).
 
 ![Size comparison](../hardware/lite/fab/size-comparison.png)
@@ -17,7 +18,7 @@ runs from **12 V ± 4 V (8–16 V)**, keeps **USB-C** for programming (and bench
 
 | | Full board (rev 12) | Lite (rev 3) |
 |---|---|---|
-| Size, layers | 90 × 95 mm, 4 | **46 × 51 mm**, 4 (rev 1: 42 × 44; rev 2: 42 × 47) |
+| Size, layers | 90 × 95 mm, 4 | **46 × 53 mm**, 4 (rev 1: 42 × 44; rev 2: 42 × 47) |
 | Module | ESP32-S3-WROOM-1-N8R2 | **ESP32-C6-WROOM-1-N8** (18 × 25.5 mm; RISC-V, Wi-Fi 6; rev 1–2: ESP32-S3-MINI-1-N4R2) |
 | Input | 6–36 V, two regulators, battery, 12 V boost for the reader | **8–16 V → AP63200 → 3.3 V**, one stage; the reader has its own supply |
 | USB-C | programming and power | programming, **and bench power through one Schottky diode** |
@@ -26,7 +27,7 @@ runs from **12 V ± 4 V (8–16 V)**, keeps **USB-C** for programming (and bench
 | Connectors | 11 screw terminals, OLED socket, headers | **one 8-way 3.5 mm pluggable block**: `12V GND D0 D1 LED BEEP A B` |
 | Status LEDs | PWR, FAULT, OK, CHG | PWR, FAULT (ESPHome status), OK (API connected) |
 | Reset | RC on EN | **TPS3808 supervisor on EN**; RESET button on its MR input |
-| Parts | 200 | **82** (37 part numbers) |
+| Parts | 200 | **83 placed** (39 part numbers), plus JP2 and two holes |
 
 The security model is the full board's ([design.md](design.md), *Security*): the board reports
 credentials to Home Assistant as events and has no output toward a lock.
@@ -38,18 +39,41 @@ credentials to Home Assistant as events and has no output toward a lock.
 | **U1 ESP32-C6-WROOM-1-N8** (C5366877) replaces the ESP32-S3-MINI-1-N4R2 | JLCPCB's quote (2026-11-13) marks the S3-MINI-1 **Standard Only**: Economic PCBA refuses it, as it refused the full board's S3-WROOM-1. The C6-WROOM-1 placed on the same Economic quote. It has GPIO to spare (13 used of about 22), so nothing shares a strapping pin's job |
 | **U2 AP63200** (C2071868) with **R91 47k / R92 15k** and **C47 470 pF** replaces the AP63203 | The AP63203 sold out at JLCPCB on the day of the quote. The AP63200 is the same die, pinout and land with an adjustable output and 500 kHz switching. The divider is from Basic values: 0.8 V × (1 + 47/15) = 3.307 V; on VFB 792–808 mV and 1 % resistors, 3.22–3.39 V. C47 is the datasheet's feed-forward capacitor (Table 1: 100 pF with 196k), scaled to keep its zero |
 | **L1 6.8 µH** (SWPA5040S6R8MT, C36411) replaces 4.7 µH | Table 1's value for 3.3 V at 500 kHz; the same SWPA5040 series and land |
-| **RS-485 on UART1** (IO18 RO, IO19 DI, IO20 DE) | The C6 routes any UART to any pin, so the ROM's boot log on UART0 never reaches the bus. R65 still holds DE low while IO20 floats through reset |
+| **RS-485 on UART1** (IO18 RO, IO19 DI, IO20 DE) | The C6 routes any UART to any pin, so the ROM's boot log on UART0 never reaches the bus. IO20 has its weak pull-up on during reset, so R65 (4.7k since audit round 1) holds DE low against it |
 | **R90** 10k pull-up on IO8 | IO8 must read 1 for download boot. The red FAULT LED sinks into it (`ignore_strapping_warning` in the YAML, with the reason) |
-| Board 46 × 51 mm (+4 mm each way) | The module is 2.6 mm wider and 5 mm taller than the MINI-1; the USB-C moved down to clear its body, and everything below the line-cell buffers moved down with it |
+| Board 46 × 53 mm (+4 mm wide, +6 mm tall) | The module is 2.6 mm wider and 5 mm taller than the MINI-1; the USB-C moved down to clear its body, and everything below the line-cell buffers moved down with it. The last 2 mm is a routing band at y ≈ 132.5 |
 | `verify.py` section 12 fails on any part JLCPCB lists with `componentProductType` 2, and on stock under five boards' worth | The S3-MINI-1 passed every stock and class check and still blocked the order. JLCPCB doesn't document the field: it is 2 on both refused S3 modules and 0 on the two accepted modules (C3-WROOM-02, C6-WROOM-1), as of 2026-11-13 |
+
+### Revision 3, audit round 1 (2026-11-14)
+
+A fresh reviewer found 0 blockers, 1 should-fix and 10 suggestions (`audit/lite-c6/dfm1/report.md`
+outside the repository). All were fixed, and the board was re-routed so the layout ones could be fixed
+properly rather than patched:
+
+| Finding | Change |
+|---|---|
+| **S1**: IO6 (MTCK) has its weak pull-up on after reset while `EFUSE_DIS_PAD_JTAG` = 0 (C6 datasheet table 2-1, note 5). Against R25 100k that put ~2.3 V on Q3's gate (AO3400A threshold 0.65–1.45 V): D0 held low from reset until ESPHome takes the pin, and for good in download mode or a boot loop | **The four FET gate pull-downs (R25, R27, R13, R14) are 4.7k.** At 45k typical the gate sees 0.31 V; at 20k, 0.63 V, still under the 0.65 V minimum threshold. Driving costs 0.7 mA. All four alike, so a later pin move can't bring it back |
+| G1: IO20 is pulled up during reset, so R65 10k held DE at 0.60 V only on the typical pull-up value | R65 4.7k (0.31 V at 45k; under the THVD1420's 0.8 V VIL down to a 15k pull-up). The "floats through reset" comments are corrected |
+| G2: the FB node ran 17 mm from U2 pin 1, past C1's input pad | R91, R92 and C47 sit in a row under pin 1; the FB node is pre-laid in `route.py` (~4 mm). C1 moved into their old row |
+| G3: C5 reached L1 only through ~19 mm of 0.3 mm track | L1 turned round (pad 1 = +3V3 now faces C4/C5; non-polar), C5 rotated so both +3V3 pads meet at L1, and the +3V3 output and the switch node are pre-laid at 0.5 mm. C5's GND pad joins the buck's F.Cu ground run |
+| G4: the pre-layout sim used a 300 mA step and no copper | 350 mA step (the WROOM-1's 382 mA peak from a modem-sleep base), the module's load behind the measured +3V3 copper, limits read at the module; see below. Bench step added |
+| G5: back silk said rev 2 | "rev 3 2026-11" |
+| G6: stale sizes, module names and pins in these notes, the README and docstrings | Corrected |
+| G7: D3's +VIN pad 3.1 mm from H2's centre (an M3 washer reaches 3.5 mm) | D3 up 1.5 mm (pad 4.6 mm away), R87 beside it. `audit.py` section 3 now checks top-side pads within 4 mm of each hole, not only bodies |
+| G8: 31 vias under back silk (mostly the 4 mm GND stitching grid) | A via-only rule area over each back text and each feature of the mark; Freerouting and `stitch.py` honour them, and DRC flags any later hand-placed via. The back art block moved 3.2 mm left to clear the locked USB D+ via |
+| G9: nine near-zero segments | Gone with the re-route; `route.py`'s pre-laid tracks avoid sub-0.1 mm corners |
+| G10: footprint silk on or within 0.18 mm of pads | Footprint silk is cut back 0.2 mm from every pad (the toolkit's `trim_silk`, vendored); marks are kept whole and nudged. J1 and the tact switches carry no marks |
 
 **Pre-layout simulation of the AP63200 stage** (`hardware/lite/sim/buck_pre.py`; the averaged AP63203 model
 of the toolkit with FB on the divider, so the loop is ASSUMED and there is no 500 kHz ripple or PFM): 48 corners
 (input 4.4 / 8 / 12 / 16 V, VFB 792 / 800 / 808 mV with the divider at its 1 % extremes, input and output
-capacitance at their tolerance extremes), a 300 mA Wi-Fi burst on a 60 mA base and a 25 mA RS-485 load.
-Set-point 3.224-3.391 V; worst dip 3.074 V (low corner, burst; limit 3.0 V, +74 mV); worst peak 3.545 V
-(high corner, burst release; limit 3.6 V, +55 mV). It passes, with thin margins on an assumed loop: the
-routed-copper simulation and the bench are where they get settled.
+capacitance at their tolerance extremes), a Wi-Fi burst on a 60 mA base and a 25 mA RS-485 load.
+First run (300 mA burst, no copper): set-point 3.224-3.391 V; worst dip 3.074 V, worst peak 3.545 V.
+Audit round 1 (G4) found the burst too small and the copper missing. Rerun with a 350 mA step behind
+70 mΩ of +3V3 copper (rev 3 as first routed), limits read at the module: worst dip **3.022 V** (low corner, burst;
+limit 3.0 V, +22 mV), worst peak **3.569 V** (high corner, release; limit 3.6 V, which is also the
+module's absolute maximum, +31 mV). It passes on an assumed loop with margins too thin to lean on, so
+the routed-copper simulation and the bench test below settle it.
 
 **How the C6 was chosen.** The ESP32 modules JLCPCB stocks split on that field: `2` (Standard only) for
 every S3-WROOM-1/-1U, S3-MINI-1, WROOM-32E, WROVER-E, C3-MINI-1 and C6-MINI-1; `0` for the C3-WROOM-02,
@@ -87,7 +111,7 @@ Each of the four reader wires carries the full board's input cell **and** its ou
 
 ```
 wire ──┬── SM712 (one per pair) ── GND
-       ├── AO3400A drain     gate ← 100 Ω ← GPIO (drive)      100k gate → GND
+       ├── AO3400A drain     gate ← 100 Ω ← GPIO (drive)      4.7k gate → GND (100k until rev 3 round 1)
        └── 1k ──┬── 5.1 V zener ── GND
                 ├── 100 pF ── GND
                 ├── 22k ── +3V3_PU (BAT54 from 3V3)
@@ -95,7 +119,7 @@ wire ──┬── SM712 (one per pair) ── GND
 ```
 
 - **Reader mode:** the reader drives D0/D1 low; the board senses them on IO4/IO5 (the same pins and
-  the same `wiegand:` block as the full board) and drives LED/BEEP low (IO8/IO9).
+  the same `wiegand:` block as the full board) and drives LED/BEEP low (IO0/IO1).
 - **Emulation mode** (the board stands in for a reader at an access controller's terminals): the
   board pulses D0/D1 low (IO6/IO7); the controller drives LED/BEEP, sensed on IO10/IO11.
 - The drive FET sits on the raw wire, before the 1k, so it sinks whatever pull-up the far end has.
@@ -202,8 +226,8 @@ ESP32-C6-WROOM-1 since rev 3 (rev 1–2's S3 map is in git history).
 
 | GPIO | Function | | GPIO | Function |
 |---|---|---|---|---|
-| IO4 / IO5 | D0 / D1 sense (buffered) | | IO20 | RS-485 DE (held in receive by R65; claimed by the firmware as an output driven low) |
-| IO6 / IO7 | D0 / D1 drive (open drain) | | IO19 / IO18 | RS-485 TX / RX (UART1) |
+| IO4 / IO5 | D0 / D1 sense (buffered) | | IO20 | RS-485 DE (held in receive by R65 4.7k against IO20's reset-time pull-up; claimed by the firmware as an output driven low) |
+| IO6 / IO7 | D0 / D1 drive (open drain; IO6 is MTCK, pulled up after reset, so the gate pull-downs are 4.7k) | | IO19 / IO18 | RS-485 TX / RX (UART1) |
 | IO0 / IO1 | LED / BEEP drive | | IO8 | red FAULT (ESPHome status LED, sink; pulled up by R90 for boot) |
 | IO10 / IO11 | LED / BEEP sense (buffered) | | IO2 | green OK (sink) |
 | IO9 | BOOT (the chip's own pull-up plus R5) | | IO12 / IO13 | USB D− / D+ |
@@ -221,14 +245,16 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
 ## Layout
 
 - Rev 3: the C6-WROOM-1's antenna is the top ~6 mm of the module; the board edge sits 0.95 mm above
-  its first row of pads, so the whole antenna overhangs except that strip. Rev 1–2 (MINI-1): the
+  its first row of pads, so the whole antenna overhangs except that strip. The rule area below
+  covers that strip. Rev 1–2 (MINI-1): the
   module's top edge sat ~4 mm above the board edge and its antenna is the top 5.05 mm, so the last
   ~1 mm of the antenna area lay over the board. A rule area (`antenna_keepout`, all four copper layers) keeps pours, tracks and vias
-  out of the strip between the edge and the module's GND pads 46–60. The first routed board did
+  out of the strip between the edge and the module's top-row pads (rev 1–2: the MINI-1's GND pads 46–60). The first routed board did
   not have it (the pours ran to the edge under the antenna); the 2026-10-21 review found it, and
   it was added without a re-route since nothing but pour lay in the strip.
-- The module's EN / UART / IO38 column faces the right edge, its IO0–IO11 column faces inboard,
-  where the line cells are.
+- Rev 3: the module's pad 1–14 column (EN, IO4–IO7, IO0/IO1, IO8, IO10/IO11, USB) faces inboard,
+  where the line cells and buttons are; its pad 15–27 column (IO9, IO18–IO20, IO2) faces the right
+  edge and the USB-C.
 - The four line cells stand in columns above their terminal pins with the surge parts at the
   terminal; the buck and input chain run down the left edge from the top-left hole; the USB-C is
   on the right edge below the module.
@@ -242,10 +268,14 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
   remain and are accepted; `verify.py` checks each such pair's pads are ≥ 0.25 mm apart.
 - `route.py` lays some copper itself before Freerouting:
   - the USB-C's VBUS pad pair;
-  - (rev 2 only) USB D+/D− as routed in rev 2's first reviewed layout; rev 3 moved U1 and J1, so
-    Freerouting routes them;
-  - U2/C2's ground link and vias;
+  - USB D+/D− (rev 2: as routed in its first reviewed layout; rev 3: D− as Freerouting found it and
+    D+ by hand, both locked, since Freerouting left one open whatever else changed);
+  - U2/C2's ground link and vias, joined to C5's ground pad since rev 3 round 1;
+  - rev 3 round 1: the buck's +3V3 output (L1 → C5 → C4), switch node (U2 pin 5 → L1) and FB node
+    (U2 pin 1 → R92 → R91, C47);
   - the 0.5 mm stub from R87 to D3's VBUS pad.
+- Back silkscreen is via-free (rule areas over each text and each feature of the mark, since rev 3
+  round 1), and footprint silk is trimmed 0.2 mm off pads.
 - A rule area keeps top-layer tracks out from under J1's shell (stitching vias stay allowed).
 
 ## Results, revision 2
@@ -301,6 +331,9 @@ drawing the body stands about 0.1 mm past the edge, and its courtyard 0.23 mm.
    round), D5/D6/D24/D25, D26 (BAT54), U1, U2, U3, U4/U11, U9, J1.
 3. J3 is through-hole: THT assembly, or drop it from the BOM/CPL and hand-fit it.
 4. Print `fab/wiegand-bridge-lite-1to1.pdf` at 100 % and lay the plug and cables on it.
+5. Expected in JLCPCB's DFM result, and not a fault: J1's 0.6 mm plated slots read "danger" (their
+   threshold is 0.61; EasyEDA's land, built on the full board's rev 10). Since rev 3 round 1 the
+   footprint silk is trimmed 0.2 mm off pads, so silk-to-pad warnings should be few; read each one.
 
 
 Before the board is adopted into HA: remove the emulation package from the build, keep "allow
@@ -309,6 +342,8 @@ unexpose the ESPHome status light from Assist (HA auto-exposes new lights).
 
 ## Bench tests (none run yet)
 
-In order: power first with nothing attached (3.3 V, input current); flash over USB alone; then the
+In order: power first with nothing attached (3.3 V, input current); then **scope +3V3 at U1 pin 2**
+during continuous 802.11b transmission at 4.4 V (USB) and 16 V in, burst and release (the
+simulation's margins are 22 and 31 mV, and 3.6 V is the module's absolute maximum); flash over USB alone; then the
 reader (reads, keypad, LED and BEEP); then emulation against another controller, or against the
 full board acting as the controller, with `wiegand_send_26`; then RS-485 loopback at 9600 baud.

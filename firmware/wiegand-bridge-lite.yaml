@@ -169,14 +169,16 @@ output:
     pin: GPIO1                   # Q2 -> terminal BEEP
   - platform: gpio
     id: d0_tx
-    pin: GPIO6                   # Q3 -> terminal D0 (emulation)
+    pin: GPIO6                   # Q3 -> terminal D0 (emulation). IO6 is MTCK: its weak pull-up is on from
+                                 # reset until this claims the pin; R25 4.7k holds Q3 off meanwhile.
   - platform: gpio
     id: d1_tx
     pin: GPIO7                   # Q4 -> terminal D1 (emulation)
   - platform: gpio
     id: rs485_de
-    pin: GPIO20                  # THVD1420 DE//RE: claimed and driven low (receive). R65 holds it low
-                                 # through reset; nothing transmits until an OSDP component exists.
+    pin: GPIO20                  # THVD1420 DE//RE: claimed and driven low (receive). R65 4.7k holds it low
+                                 # through reset against IO20's reset-time weak pull-up (C6 datasheet
+                                 # table 2-1); nothing transmits until an OSDP component exists.
   - platform: gpio
     id: status_ok_led
     pin:

@@ -9,7 +9,7 @@ rev 11 tree was not worth refactoring for this.
 | File | What it is |
 |---|---|
 | `netlist.py` | **Source of truth**: every part, its JLCPCB part number and which net each pad joins |
-| `placement.py` | Where each part sits (board 42 × 47 mm since rev 2) |
+| `placement.py` | Where each part sits (board 46 × 53 mm since rev 3; rev 2: 42 × 47) |
 | `build_pcb.py` | Makes `wiegand-bridge-lite.kicad_pcb`, unrouted, from the two files above |
 | `route.py` | Thermal vias under the module, the USB-C VBUS pad-pair hand route, GND fan-out, Freerouting, ground pours; fails on anything unconnected |
 | `freeze.py`, `routing.json` | The frozen routing: `save` records the finished board's tracks and vias, `replay` lays them back after `build_pcb.py` |
@@ -21,8 +21,8 @@ rev 11 tree was not worth refactoring for this.
 | `lib/`, `art/` | **Symlinks** into `../` (the full board) — one footprint library (the new parts were fetched into it) and one mark |
 
 Differences from the full board's scripts, so a diff is not a surprise: 2 mounting holes; the
-MINI-1's nine centre GND pads take the thermal vias (no exposed pads anywhere else, so `dfm_post`
-has no paste windows); `route.py` pre-routes the USB-C VBUS pair, USB D+/D-, U2/C2's ground link and R87's stub (see docs/lite.md, Layout); `fab.py` has no rotation or body-centre
+module's nine centre GND pads take the thermal vias (rev 3: the C6-WROOM-1; rev 1–2: the S3-MINI-1) (no exposed pads anywhere else, so `dfm_post`
+has no paste windows); `route.py` pre-routes the USB-C VBUS pair, USB D+/D-, U2/C2's ground link, the buck's +3V3, switch and FB nodes, and R87's stub (see docs/lite.md, Layout); `vendor/edgecoil_pcb/` holds the toolkit's `silk.py` (`trim_silk`, vendored at 9baf226); `fab.py` has no rotation or body-centre
 fixes (every footprint is EasyEDA-sourced except the 0603/0805 passives, the solder jumper and the
 holes).
 
