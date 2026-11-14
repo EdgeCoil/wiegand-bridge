@@ -168,7 +168,23 @@ def rail_3v3(board):
     for (x, y), p in (((r90[0], ya), r90), ((r75[0], yb), r75)):
         via(board, mm(x), mm(y), net)
         track(board, [p, (x, y)], "+3V3", 0.3)
-    track(board, [(r90[0], ya), (r90[0], yband), (r75[0], yband), (r75[0], yb)], "+3V3", 0.3, pcbnew.In2_Cu)
+    # The next six attempts failed on other +3V3 joins (D26 -> U9; U4/U11 -> the module's group): the
+    # net is a tree with no plane, so the rest of its distribution is laid here as well.
+    xb = 137.65                                # the branch down to U9/U3, clear of the TERM legend's via-free box
+    track(board, [(r90[0], ya), (r90[0], yband), (xb, yband), (r75[0], yband), (r75[0], yb)], "+3V3", 0.3,
+          pcbnew.In2_Cu)
+    # U4 and U11 (their caps C16, C41) to R90, on F.Cu under the buffers' VCC side
+    c16, c41 = _pads(board, "C16")["1"], _pads(board, "C41")["1"]
+    track(board, [c16, c41, (c41[0] + 2.2, c41[1]), r90], "+3V3", 0.3)
+    # D26 (the line pull-ups' feed) round its NC pad to the via under R75
+    d26 = _pads(board, "D26")["1"]
+    track(board, [d26, (145.1, d26[1]), (145.1, yb), (r75[0], yb)], "+3V3", 0.3)
+    # U3/C44 and U9/C37: C44 -> along y 145.4 below U9 -> U9 pin 8; a via on it to the In2 branch
+    c44, u98 = _pads(board, "C44")["1"], _pads(board, "U9")["8"]
+    yc = 145.4
+    track(board, [c44, (c44[0] + (yc - c44[1]), yc), (xb, yc), (u98[0], yc), u98], "+3V3", 0.3)
+    via(board, mm(xb), mm(yc), net)
+    track(board, [(xb, yband), (xb, yc)], "+3V3", 0.3, pcbnew.In2_Cu)
 
 
 def fb_sense(board):
