@@ -18,6 +18,25 @@ value with a reason.** Rerun:
 
     python3 -m edgecoil_pcb.layoutrules <board>.kicad_pcb
 
+## Requested for the next revision: an on-board speaker and LED
+
+Requested 2026-11-29. Not designed yet.
+
+- [ ] **A speaker on the board**, so the board can give audible feedback of its own instead of only
+  driving the reader's `BEEP` line (J11).
+- [ ] **An LED on the board** for feedback of its own, instead of only driving the reader's `LED`
+  line (J11).
+
+To settle before the design:
+- **The LED and the rev 11 status pair.** Rev 11 already has red `FAULT` (D8) and green `OK` (D23).
+  Say what the new LED adds: granted/denied feedback, colour (RGB?), and whether it has to show
+  through the enclosure.
+- **What drives the speaker.** A magnetic buzzer or piezo on a GPIO plus a transistor can only do
+  tones. A speaker needs an I²S amplifier (MAX98357A class) and a free I²S pin set.
+- **Pins and power.** Check free GPIO and expander (U8) pins. On battery, budget the amplifier's
+  peak current against the cell path (Q5 → `VSYS`).
+- **The LITE.** Say whether it gets these too, or only the full board.
+
 ## wiegand-bridge (full board), rev 12 (branch `ic-audit`; rev 11 on main reads the same)
 
 Rev 10 is built and working, so these are margin for the next build.
